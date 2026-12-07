@@ -40,13 +40,14 @@
 .readonly [data-write] {
   display: none !important;
 }
+html,
+body {
+  margin: 0;
+  background: var(--bg-base);
+}
 body {
   --theme-color: var(--color-teal);
   --theme-color-rgb: var(--color-teal-rgb);
-  margin: 0 auto;
-  max-width: 80rem;
-  padding: 0.75rem;
-  background: var(--bg-base);
   color: var(--text-main);
   font:
     1rem/1.4 system-ui,
@@ -76,40 +77,70 @@ body {
 a {
   color: var(--theme-color);
 }
+.mono {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
 
-/* Chrome stays muted; the panels get the colour. */
+/* Top bar: chrome stays muted, the panels get the colour. */
 .band {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  border-bottom: 1px solid rgba(var(--color-grey-rgb), 0.5);
-  margin-bottom: 0.75rem;
-  color: var(--text-muted);
+  justify-content: space-between;
+  min-height: 3rem;
+  padding: 0.25rem 1rem;
+  background: var(--bg-panel-muted);
+  border-bottom: 1px solid rgba(var(--color-grey-rgb), 0.6);
   font-size: 0.8rem;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  letter-spacing: 0.1em;
-}
-.band > * {
-  margin: 0 0.9rem 0.4rem 0;
 }
 h1 {
-  font-size: 0.9rem;
-  margin-right: auto;
+  margin: 0.25rem 1.5rem 0.25rem 0;
+  font-size: inherit;
+  letter-spacing: 0.22em;
+}
+.chrome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--text-muted);
+}
+.chrome > * {
+  margin: 0.25rem 0 0.25rem 1rem;
+}
+.chrome > :empty {
+  display: none;
+}
+#age {
+  padding: 0.1rem 0.6rem;
+  border: 1px solid rgba(var(--color-grey-rgb), 0.7);
 }
 #link::before {
-  content: "● ";
-  color: var(--theme-color);
+  content: "";
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.5rem;
+  background: var(--theme-color);
 }
 #clock {
-  font-family: var(--font-data);
-  font-variant-numeric: tabular-nums;
+  color: var(--text-main);
+  font-weight: bold;
+}
+
+.page {
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 1rem;
 }
 
 .panel {
   position: relative;
   min-width: 0;
   margin: 0;
-  padding: 0.75rem;
+  padding: 1rem;
   border: 1px solid rgba(var(--theme-color-rgb), 0.3);
   background: var(--bg-panel);
   box-shadow: inset 0 0 0 100vmax rgba(var(--theme-color-rgb), 0.05);
@@ -137,36 +168,31 @@ h1 {
   position: relative;
 }
 #offline {
-  margin-bottom: 0.75rem;
+  margin-bottom: 1rem;
+}
+#message {
+  margin: 0 0 1rem;
 }
 #message:empty {
   display: none;
 }
+
+/* One column on a phone; picture and controls side by side from 900 px. */
 main {
   display: grid;
-  grid-gap: 0.75rem;
-  gap: 0.75rem;
-  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  grid-gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
 }
-/* One card for each way of steering, stacked beside the picture. */
-.cards {
-  min-width: 0;
+@media (min-width: 900px) {
+  main {
+    grid-template-columns: minmax(0, 3fr) minmax(22rem, 2fr);
+  }
 }
-.cards > .panel + .panel {
-  margin-top: 0.75rem;
-}
-/* A closed card is only as tall as its heading. */
-.panel.fold {
-  padding-top: 0;
-  padding-bottom: 0;
-}
-.fold details[open] {
-  padding-bottom: 0.75rem;
-}
+
 h2,
-summary,
-dt {
+dt,
+.field {
   color: var(--theme-color);
   font-size: 0.85rem;
   font-weight: bold;
@@ -176,10 +202,10 @@ dt {
 h2 {
   margin: 0 0 0.5rem;
 }
-summary {
-  min-height: 3rem;
-  line-height: 3rem;
-  cursor: pointer;
+.note {
+  margin-top: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
 }
 
 .picture {
@@ -221,28 +247,30 @@ summary {
     animation: none;
   }
 }
+
 dl {
   display: grid;
-  grid-template-columns: max-content 1fr;
-  grid-gap: 0.3rem 1rem;
-  gap: 0.3rem 1rem;
-  align-items: baseline;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-gap: 0.75rem 1rem;
+  margin: 1rem 0;
+}
+dl > div {
+  border-top: 1px solid rgba(var(--color-grey-rgb), 0.4);
+  padding-top: 0.4rem;
+}
+dl > .wide {
+  grid-column: 1 / -1;
 }
 dd {
   margin: 0;
   font-family: var(--font-data);
-  font-size: 1.3rem;
+  font-size: 1.6rem;
+  font-size: clamp(1.4rem, 2.6vw, 2rem);
+  font-weight: bold;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
 }
 
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-}
-.row > * {
-  margin: 0 0.5rem 0.5rem 0;
-}
 button,
 input {
   -webkit-appearance: none;
@@ -257,7 +285,9 @@ button {
   min-height: 3rem; /* 48 px: wet hands on a moving boat */
   padding: 0.4rem 1rem;
   border: 1px solid var(--theme-color);
+  color: var(--theme-color);
   text-transform: uppercase;
+  letter-spacing: 0.1em;
   touch-action: manipulation;
   cursor: pointer;
 }
@@ -273,29 +303,88 @@ button:disabled {
 }
 button.primary {
   border-width: 3px;
+  font-weight: bold;
 }
 :focus {
   outline: 2px solid var(--color-teal);
   outline-offset: 2px;
 }
-input[type="number"] {
-  width: 9rem;
-  min-height: 3rem;
-  border: 0;
-  border-bottom: 2px solid var(--color-grey);
+
+.actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-gap: 0.5rem;
+  margin-bottom: 0.5rem;
 }
-input[type="number"]:focus {
-  border-bottom-color: var(--theme-color);
+
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+.segments button {
+  margin: 0 0.5rem 0.5rem 0;
+}
+
+/* Tabs: the selected one is filled, the rest only underlined. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+  border-bottom: 2px solid var(--theme-color);
+}
+.tabs button {
+  flex: 1 1 auto;
+  padding: 0.4rem 0.5rem;
+  border: 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+.tabs button[aria-selected="true"] {
+  background: var(--theme-color);
+  color: var(--bg-base);
+  font-weight: bold;
+}
+
+.zoomrow {
+  display: flex;
+  align-items: center;
+}
+.zoomrow input[type="range"] {
+  flex: 1;
+  margin-left: 1rem;
 }
 .toggle {
   display: flex;
   align-items: center;
   min-height: 3rem;
 }
+.toggle.follow {
+  padding: 0 0.75rem;
+  margin-bottom: 0.75rem;
+  border: 1px solid rgba(var(--theme-color-rgb), 0.4);
+}
+.field {
+  display: block;
+  margin-bottom: 1rem;
+}
+input[type="number"] {
+  display: block;
+  width: 100%;
+  min-height: 3rem;
+  border: 0;
+  border-bottom: 2px solid var(--color-grey);
+  font-size: 1.1rem;
+}
+input[type="number"]:focus {
+  border-bottom-color: var(--theme-color);
+}
 input[type="checkbox"] {
+  flex: none;
   width: 1.5rem;
   height: 1.5rem;
-  margin: 0 0.5rem 0 0;
+  margin: 0 0.75rem 0 0;
   border: 2px solid var(--theme-color);
 }
 input[type="checkbox"]:checked {
@@ -304,8 +393,12 @@ input[type="checkbox"]:checked {
 }
 input[type="range"] {
   height: 3rem;
-  min-width: 10rem;
+  min-width: 8rem;
   vertical-align: middle;
+}
+.field input[type="range"] {
+  display: block;
+  width: 100%;
 }
 input[type="range"]::-webkit-slider-runnable-track {
   height: 2px;
@@ -324,9 +417,9 @@ input[type="range"]:disabled::-webkit-slider-thumb {
 
 ul {
   list-style: none;
-  margin: 0 0 0.5rem;
+  margin: 0;
   padding: 0;
-  max-height: 22rem;
+  max-height: 28rem;
   max-height: 60vh;
   overflow-y: auto;
 }
@@ -335,10 +428,12 @@ li button {
   flex-direction: column;
   align-items: flex-start;
   width: 100%;
-  margin-bottom: 0.3rem;
+  margin-bottom: 0.4rem;
   border-color: rgba(var(--theme-color-rgb), 0.4);
+  color: var(--text-main);
   text-align: left;
   text-transform: none;
+  letter-spacing: normal;
 }
 li span {
   color: var(--text-muted);
@@ -352,11 +447,12 @@ li button:active span {
   grid-template-areas: ". up ." "left . right" ". down .";
   grid-gap: 0.3rem;
   gap: 0.3rem;
-  justify-content: start;
+  justify-content: center;
+  margin-bottom: 1rem;
 }
 .pad button {
-  min-width: 3.5rem;
-  min-height: 3.5rem;
+  min-width: 4.5rem;
+  min-height: 4.5rem;
   touch-action: none;
   user-select: none;
 }
@@ -371,4 +467,37 @@ li button:active span {
 }
 [data-jog="down"] {
   grid-area: down;
+}
+
+/* Wide screens: the readout in one row, so Stop and Home stay in view. */
+@media (min-width: 900px) {
+  dl {
+    grid-template-columns: 2fr 1fr 1fr;
+  }
+  dl > .wide {
+    grid-column: auto;
+  }
+  dl > .wide:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Phones: the five tabs stay in one row; date and UTC make room. */
+@media (max-width: 599px) {
+  .chrome > * {
+    margin: 0.25rem 1rem 0.25rem 0;
+  }
+  #date,
+  #utc {
+    display: none;
+  }
+  .tabs {
+    flex-wrap: nowrap;
+  }
+  .tabs button {
+    min-width: 0;
+    padding: 0.4rem 0.15rem;
+    font-size: 0.75rem;
+    letter-spacing: 0;
+  }
 }

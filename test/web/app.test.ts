@@ -139,9 +139,7 @@ describe("webapp", () => {
   });
 
   it("tracks a waypoint", async () => {
-    const waypoints = el<HTMLDetailsElement>("waypointbox");
-    waypoints.open = true;
-    waypoints.dispatchEvent(new Event("toggle"));
+    el("tab-waypoints").click();
     await vi.waitFor(() =>
       expect(el("waypoints").querySelector("button")).not.toBeNull(),
     );
@@ -155,6 +153,23 @@ describe("webapp", () => {
       },
       zoom: "auto",
     });
+  });
+
+  it("shows one group of controls at a time", () => {
+    const shown = () =>
+      Array.from(document.querySelectorAll<HTMLElement>("[role=tabpanel]"))
+        .filter((p) => !p.hidden)
+        .map((p) => p.id);
+    el("tab-manual").click();
+    expect(shown()).toEqual(["panel-manual"]);
+    expect(el("tab-manual").getAttribute("aria-selected")).toBe("true");
+    expect(el("tab-targets").getAttribute("aria-selected")).toBe("false");
+    el("tab-targets").click();
+    expect(shown()).toEqual(["panel-targets"]);
+  });
+
+  it("offers a camera choice only when there are several", () => {
+    expect(el("cameras").hidden).toBe(true);
   });
 
   it("stops and homes", async () => {

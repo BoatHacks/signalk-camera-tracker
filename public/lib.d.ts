@@ -10,6 +10,7 @@ export function formatRange(
 export function formatBearing(radians: number): string;
 export function formatAge(ms: number): string;
 export function formatClock(ms: number, offset?: unknown): string;
+export function formatDate(ms: number, offset?: unknown): string;
 export function backoffDelay(attempt: number, random: number): number;
 export function themeFor(state?: string): string;
 export function jogVector(

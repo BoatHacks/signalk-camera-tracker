@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   backoffDelay,
   formatClock,
+  formatDate,
   parseFormula,
   themeFor,
   updateList,
@@ -166,5 +167,13 @@ describe("stateText", () => {
     expect(stateText({ state: "tracking", attitude: "stale" })).toBe(
       "tracking (no roll/pitch correction)",
     );
+  });
+});
+
+describe("formatDate", () => {
+  it("follows the ship's clock across midnight", () => {
+    const ms = Date.parse("2026-12-07T23:30:00Z");
+    expect(formatDate(ms)).toBe("2026-12-07");
+    expect(formatDate(ms, 100)).toBe("2026-12-08");
   });
 });

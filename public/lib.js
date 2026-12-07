@@ -73,15 +73,28 @@ export function formatAge(ms) {
  * Ship's time without a zone when environment.time.timezoneOffset ((-)hhmm) is
  * known, otherwise UTC with Z. Never the browser's own time zone.
  */
-export function formatClock(ms, offset) {
+/** `(-)hhmm` as `environment.time.timezoneOffset` has it, in minutes. */
+function offsetMinutes(offset) {
   const n = Number(offset);
-  const known = offset !== null && offset !== "" && Number.isFinite(n);
-  const minutes = known
-    ? (n < 0 ? -1 : 1) *
-      (Math.floor(Math.abs(n) / 100) * 60 + (Math.abs(n) % 100))
-    : 0;
-  const text = new Date(ms + minutes * 60000).toISOString().slice(11, 16);
-  return known ? text : `${text}Z`;
+  if (offset === null || offset === "" || !Number.isFinite(n)) return undefined;
+  return (
+    (n < 0 ? -1 : 1) *
+    (Math.floor(Math.abs(n) / 100) * 60 + (Math.abs(n) % 100))
+  );
+}
+
+const shifted = (ms, offset) =>
+  new Date(ms + (offsetMinutes(offset) || 0) * 60000).toISOString();
+
+/** Ship time without a zone, or else UTC with a Z. */
+export function formatClock(ms, offset) {
+  const text = shifted(ms, offset).slice(11, 16);
+  return offsetMinutes(offset) === undefined ? `${text}Z` : text;
+}
+
+/** YYYY-MM-DD, on the same clock as formatClock. */
+export function formatDate(ms, offset) {
+  return shifted(ms, offset).slice(0, 10);
 }
 
 /** Reconnect delay: 1 s doubling to 60 s, with up to 20 % jitter. */

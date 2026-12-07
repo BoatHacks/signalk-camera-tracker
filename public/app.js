@@ -8,6 +8,7 @@ import {
   formatAge,
   formatBearing,
   formatClock,
+  formatDate,
   formatRange,
   jogVector,
   loadWaypoints,
@@ -50,6 +51,7 @@ async function control(busy, action) {
   } catch (e) {
     if (e.status === 401 || e.status === 403) {
       document.body.classList.add("readonly");
+      selectTab("targets");
     }
     say(e.message);
   }
@@ -99,7 +101,11 @@ function showOnline() {
 
 function chrome() {
   const now = Date.now();
-  $("clock").textContent = formatClock(now, clockOffset);
+  const clock = formatClock(now, clockOffset);
+  $("clock").textContent = clock;
+  $("date").textContent = formatDate(now, clockOffset);
+  // Without a ship time the clock already is UTC.
+  $("utc").textContent = clock.slice(-1) === "Z" ? "" : formatClock(now);
   $("age").textContent = updatedAt
     ? `updated ${formatAge(now - updatedAt)} ago`
     : "";
@@ -132,6 +138,8 @@ async function loadCameras() {
     button.onclick = () => select(c.id);
     $("cameras").appendChild(button);
   }
+  // Nothing to choose with a single camera.
+  $("cameras").hidden = cameras.length < 2;
   if (!cameras.length) {
     // Thrown rather than said: a successful action clears the message.
     throw new Error(
@@ -178,8 +186,18 @@ async function loadTargets() {
   );
 }
 
+const TABS = ["targets", "waypoints", "position", "manual", "setup"];
+
+function selectTab(name) {
+  endJog();
+  for (const tab of TABS) {
+    $(`tab-${tab}`).setAttribute("aria-selected", String(tab === name));
+    $(`panel-${tab}`).hidden = tab !== name;
+  }
+  if (name === "waypoints") showWaypoints();
+}
+
 function showWaypoints() {
-  if (!$("waypointbox").open) return;
   void attempt(async () => {
     const waypoints = await loadWaypoints();
     const list = $("waypoints");
@@ -294,7 +312,7 @@ $("trackpos").onclick = () => {
   if (position) void track(positionTarget(position));
   else say("Enter latitude and longitude in decimal degrees.");
 };
-$("waypointbox").addEventListener("toggle", showWaypoints);
+for (const tab of TABS) $(`tab-${tab}`).onclick = () => selectTab(tab);
 $("check").onclick = () => calibrate(false);
 $("apply").onclick = () => calibrate(true);
 for (const button of Array.from(document.querySelectorAll("[data-jog]"))) {

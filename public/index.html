@@ -11,98 +11,159 @@
   <body>
     <header class="band">
       <h1>Camera Tracker</h1>
-      <nav id="cameras" aria-label="Cameras"></nav>
-      <span id="age"></span>
-      <span id="link" class="theme-offline">Connecting</span>
-      <span id="clock"></span>
+      <div class="chrome">
+        <span id="age" class="mono"></span>
+        <span id="link" class="theme-offline">Connecting</span>
+        <span id="clock" class="mono"></span>
+        <span id="date" class="mono"></span>
+        <span id="utc" class="mono"></span>
+      </div>
     </header>
-    <noscript><p>This page needs JavaScript.</p></noscript>
-    <p id="offline" class="panel theme-offline" role="alert" hidden></p>
-    <p id="message" role="status"></p>
-    <main hidden>
-      <section id="view" class="panel theme-offline">
-        <div class="picture">
-          <img id="video" alt="Live picture from the camera" />
-          <output id="state" aria-label="State">–</output>
-        </div>
-        <dl id="readout">
-          <dt>Target</dt>
-          <dd id="target">-</dd>
-          <dt>Bearing</dt>
-          <dd id="bearing">-</dd>
-          <dt>Range</dt>
-          <dd id="range">-</dd>
-          <dt>Pan / tilt / zoom</dt>
-          <dd id="aim">-</dd>
-        </dl>
-        <div class="row" data-write>
-          <button id="stop" class="primary">Stop</button>
-          <button id="home">Home</button>
-        </div>
-        <div class="row" data-write>
-          <label class="toggle"
-            ><input type="checkbox" id="autozoom" checked /> Auto zoom</label
-          >
-          <input
-            type="range"
-            id="zoom"
-            min="0"
-            max="1"
-            step="0.05"
-            value="0"
-            disabled
-            aria-label="Zoom"
-          />
-        </div>
-      </section>
-      <div class="cards">
-        <section class="panel theme-teal">
-          <h2>Track a target</h2>
-          <label class="toggle" data-write
-            ><input type="checkbox" id="followclosest" /> Always follow the
-            closest vessel</label
-          >
-          <ul id="targets"></ul>
-        </section>
-        <section class="panel theme-teal fold">
-          <details id="waypointbox">
-            <summary>Track a waypoint</summary>
-            <ul id="waypoints"></ul>
-          </details>
-        </section>
-        <section class="panel theme-teal fold">
-          <details>
-            <summary>Track a position</summary>
-            <div class="row">
-              <!-- type=number: phone keypads for decimals have no minus key. -->
-              <input
-                type="number"
-                step="any"
-                id="lat"
-                placeholder="Latitude"
-                aria-label="Latitude"
-              />
-              <input
-                type="number"
-                step="any"
-                id="lon"
-                placeholder="Longitude"
-                aria-label="Longitude"
-              />
-              <button id="trackpos" data-write>Track</button>
+    <div class="page">
+      <noscript><p>This page needs JavaScript.</p></noscript>
+      <p id="offline" class="panel theme-offline" role="alert" hidden></p>
+      <p id="message" role="status"></p>
+      <nav id="cameras" class="segments" aria-label="Cameras" hidden></nav>
+      <main hidden>
+        <section id="view" class="panel theme-offline">
+          <div class="picture">
+            <img id="video" alt="Live picture from the camera" />
+            <output id="state" aria-label="State">–</output>
+          </div>
+          <dl id="readout">
+            <div class="wide">
+              <dt>Target</dt>
+              <dd id="target">-</dd>
             </div>
-          </details>
+            <div>
+              <dt>Bearing</dt>
+              <dd id="bearing">-</dd>
+            </div>
+            <div>
+              <dt>Range</dt>
+              <dd id="range">-</dd>
+            </div>
+            <div class="wide">
+              <dt>Pan / tilt / zoom</dt>
+              <dd id="aim">-</dd>
+            </div>
+          </dl>
+          <div class="actions" data-write>
+            <button id="stop" class="primary">Stop</button>
+            <button id="home">Home</button>
+          </div>
+          <div class="zoomrow" data-write>
+            <label class="toggle"
+              ><input type="checkbox" id="autozoom" checked /> Auto zoom</label
+            >
+            <input
+              type="range"
+              id="zoom"
+              min="0"
+              max="1"
+              step="0.05"
+              value="0"
+              disabled
+              aria-label="Zoom"
+            />
+          </div>
         </section>
-        <section class="panel theme-teal fold" data-write>
-          <details>
-            <summary>Move by hand</summary>
+
+        <section id="controls" class="panel theme-teal">
+          <div class="tabs" role="tablist" aria-label="Steering">
+            <button
+              role="tab"
+              id="tab-targets"
+              aria-controls="panel-targets"
+              aria-selected="true"
+            >
+              Targets
+            </button>
+            <button
+              role="tab"
+              id="tab-waypoints"
+              aria-controls="panel-waypoints"
+              aria-selected="false"
+            >
+              Waypoints
+            </button>
+            <button
+              role="tab"
+              id="tab-position"
+              aria-controls="panel-position"
+              aria-selected="false"
+            >
+              Position
+            </button>
+            <button
+              role="tab"
+              id="tab-manual"
+              aria-controls="panel-manual"
+              aria-selected="false"
+              data-write
+            >
+              Manual
+            </button>
+            <button
+              role="tab"
+              id="tab-setup"
+              aria-controls="panel-setup"
+              aria-selected="false"
+              data-write
+            >
+              Setup
+            </button>
+          </div>
+
+          <div id="panel-targets" role="tabpanel" aria-labelledby="tab-targets">
+            <label class="toggle follow" data-write
+              ><input type="checkbox" id="followclosest" /> Always follow the
+              closest vessel</label
+            >
+            <ul id="targets"></ul>
+          </div>
+
+          <div
+            id="panel-waypoints"
+            role="tabpanel"
+            aria-labelledby="tab-waypoints"
+            hidden
+          >
+            <ul id="waypoints"></ul>
+          </div>
+
+          <div
+            id="panel-position"
+            role="tabpanel"
+            aria-labelledby="tab-position"
+            hidden
+          >
+            <!-- type=number: phone keypads for decimals have no minus key. -->
+            <label class="field"
+              >Latitude <input type="number" step="any" id="lat"
+            /></label>
+            <label class="field"
+              >Longitude <input type="number" step="any" id="lon"
+            /></label>
+            <div class="actions" data-write>
+              <button id="trackpos">Track position</button>
+            </div>
+          </div>
+
+          <div
+            id="panel-manual"
+            role="tabpanel"
+            aria-labelledby="tab-manual"
+            data-write
+            hidden
+          >
             <div class="pad">
               <button data-jog="up" aria-label="Tilt up">▲</button>
               <button data-jog="left" aria-label="Pan left">◀</button>
               <button data-jog="right" aria-label="Pan right">▶</button>
               <button data-jog="down" aria-label="Tilt down">▼</button>
             </div>
-            <label
+            <label class="field"
               >Speed
               <input
                 type="range"
@@ -112,41 +173,36 @@
                 step="0.1"
                 value="0.3"
             /></label>
-          </details>
-        </section>
-        <section class="panel theme-teal fold">
-          <details>
-            <summary>Calibrate the mounting</summary>
-            <p>
+          </div>
+
+          <div
+            id="panel-setup"
+            role="tabpanel"
+            aria-labelledby="tab-setup"
+            data-write
+            hidden
+          >
+            <h2>Calibrate the mounting</h2>
+            <p class="note">
               Move the camera by hand until a charted mark is in the middle of
               the picture, enter the mark's position and check the result before
               applying it. Needs an administrator login.
             </p>
-            <div class="row">
-              <input
-                type="number"
-                step="any"
-                id="marklat"
-                placeholder="Latitude"
-                aria-label="Mark latitude"
-              />
-              <input
-                type="number"
-                step="any"
-                id="marklon"
-                placeholder="Longitude"
-                aria-label="Mark longitude"
-              />
-            </div>
-            <div class="row">
+            <label class="field"
+              >Mark latitude <input type="number" step="any" id="marklat"
+            /></label>
+            <label class="field"
+              >Mark longitude <input type="number" step="any" id="marklon"
+            /></label>
+            <div class="actions">
               <button id="check">Check</button>
               <button id="apply" disabled>Apply</button>
             </div>
             <p id="calibration"></p>
-          </details>
+          </div>
         </section>
-      </div>
-    </main>
+      </main>
+    </div>
     <script type="module" src="app.js"></script>
   </body>
 </html>
