@@ -1,0 +1,378 @@
+import {
+  CameraError,
+  type CameraCaps,
+  type CameraDriver,
+  type CameraPose,
+} from "../camera/driver.js";
+import { angularDistance } from "../geometry/angles.js";
+import { computeAim, hfovAtZoom } from "../geometry/aim.js";
+import type { PoseSource } from "../pose/pose-source.js";
+import type {
+  TargetInfo,
+  TargetRef,
+  TargetSource,
+} from "../targets/target-source.js";
+import type {
+  Aim,
+  CameraConfig,
+  PluginSettings,
+  SessionState,
+} from "../types.js";
+
+// One tracker per camera: the state machine of SPEC.md §3 and a control loop
+// that keeps the camera on a target (ARCHITECTURE.md §2.5).
+
+export interface TrackerSnapshot {
+  cameraId: string;
+  state: SessionState;
+  target?: Pick<TargetInfo, "kind" | "id" | "label" | "position" | "length">;
+  aim?: Aim;
+  pose?: CameraPose;
+  /** Why the camera is not tracking, when it is not. */
+  error?: string;
+  updatedAt: number;
+}
+
+export interface TrackerDeps {
+  camera: CameraConfig;
+  driver: CameraDriver;
+  pose: PoseSource;
+  targets: TargetSource;
+  settings: PluginSettings;
+  /** Data clock (milliseconds since the epoch); tests inject their own. */
+  now?: () => number;
+  /** Called when the state, target, aim or error changes. */
+  onChange?: (snapshot: TrackerSnapshot) => void;
+  /** Run the control loop on a timer after start(). Tests turn this off and call tick(). */
+  autoRun?: boolean;
+}
+
+/** A hung control step older than this stops the camera. */
+const WATCHDOG_MS = 5000;
+/** A camera that has not obeyed a move after this long gets the command again. */
+const REISSUE_MS = 3000;
+/** Zoom changes smaller than this fraction do not trigger a new command. */
+const ZOOM_DEADBAND = 0.08;
+/** Extra margin on the estimated slew time when the camera gives no true feedback. */
+const SLEW_MARGIN_MS = 500;
+const ARRIVAL_DEADBAND_FACTOR = 2;
+
+interface Command {
+  pan: number;
+  tilt: number;
+  zoom: number;
+  at: number;
+  /** Estimated time the move takes, for cameras without true feedback. */
+  slewMs: number;
+}
+
+export class Tracker {
+  private state: SessionState = "idle";
+  private ref: TargetRef | undefined;
+  private target: TrackerSnapshot["target"];
+  private aim: Aim | undefined;
+  private poseSnapshot: CameraPose | undefined;
+  private error: string | undefined;
+  private lastCommand: Command | undefined;
+  private lostSince: number | undefined;
+  private ticking = false;
+  private tickStartedAt = 0;
+  private timer: NodeJS.Timeout | undefined;
+  private watchdog: NodeJS.Timeout | undefined;
+  private lastEmitted = "";
+  private readonly now: () => number;
+
+  constructor(private readonly deps: TrackerDeps) {
+    this.now = deps.now ?? Date.now;
+  }
+
+  snapshot(): TrackerSnapshot {
+    const s: TrackerSnapshot = {
+      cameraId: this.deps.camera.id,
+      state: this.state,
+      updatedAt: this.now(),
+    };
+    if (this.target) s.target = this.target;
+    if (this.aim) s.aim = this.aim;
+    if (this.poseSnapshot) s.pose = this.poseSnapshot;
+    if (this.error) s.error = this.error;
+    return s;
+  }
+
+  async start(ref: TargetRef): Promise<void> {
+    this.ref = ref;
+    this.target = undefined;
+    this.aim = undefined;
+    this.error = undefined;
+    this.lastCommand = undefined;
+    this.lostSince = undefined;
+    this.state = "acquiring";
+    this.emit();
+    if (this.deps.autoRun !== false) this.schedule();
+    await Promise.resolve();
+  }
+
+  /** Stop tracking, stop the camera and go idle. */
+  async stop(): Promise<void> {
+    this.unschedule();
+    this.release();
+    await this.safeStop();
+    this.emit();
+  }
+
+  /** Stop tracking and send the camera to its home preset. */
+  async home(): Promise<void> {
+    this.unschedule();
+    this.release();
+    await this.safeStop();
+    await this.gotoHome();
+    this.emit();
+  }
+
+  dispose(): void {
+    this.unschedule();
+    this.release();
+    void this.safeStop();
+  }
+
+  private release(): void {
+    this.ref = undefined;
+    this.target = undefined;
+    this.aim = undefined;
+    this.error = undefined;
+    this.lastCommand = undefined;
+    this.lostSince = undefined;
+    this.state = "idle";
+  }
+
+  private schedule(): void {
+    this.unschedule();
+    const period = Math.round(1000 / this.deps.settings.tickRateHz);
+    this.timer = setInterval(() => void this.tick(), period);
+    this.watchdog = setInterval(() => void this.checkWatchdog(), 1000);
+  }
+
+  private unschedule(): void {
+    if (this.timer) clearInterval(this.timer);
+    if (this.watchdog) clearInterval(this.watchdog);
+    this.timer = undefined;
+    this.watchdog = undefined;
+  }
+
+  private async checkWatchdog(): Promise<void> {
+    if (!this.ticking || Date.now() - this.tickStartedAt <= WATCHDOG_MS) return;
+    this.ticking = false;
+    this.lastCommand = undefined;
+    this.state = "error";
+    this.error = "control loop stalled";
+    await this.safeStop();
+    this.emit();
+  }
+
+  private async safeStop(): Promise<void> {
+    try {
+      await this.deps.driver.stop();
+    } catch {
+      // The camera may be unreachable; nothing more can be done.
+    }
+  }
+
+  private async gotoHome(): Promise<void> {
+    const preset = this.deps.camera.homePreset;
+    if (!preset) return;
+    try {
+      await this.deps.driver.gotoPreset(preset);
+    } catch {
+      // Best effort: tracking is already released.
+    }
+  }
+
+  /** One control step. Never throws; overlapping calls are skipped. */
+  async tick(): Promise<void> {
+    if (!this.ref || this.state === "idle" || this.ticking) return;
+    this.ticking = true;
+    this.tickStartedAt = Date.now();
+    try {
+      await this.step(this.ref);
+    } catch (e) {
+      this.fail(e);
+    } finally {
+      this.ticking = false;
+    }
+  }
+
+  private fail(e: unknown): void {
+    this.lastCommand = undefined;
+    this.state = "error";
+    this.error =
+      e instanceof CameraError
+        ? e.message
+        : e instanceof Error
+          ? e.message
+          : "unexpected error";
+    this.emit();
+  }
+
+  /** Hold the camera (stop it once) in a non-tracking state. */
+  private async hold(state: SessionState, error?: string): Promise<void> {
+    const changed = this.state !== state || this.error !== error;
+    if (changed || this.lastCommand) await this.safeStop();
+    this.lastCommand = undefined;
+    this.state = state;
+    this.error = error;
+    this.emit();
+  }
+
+  private deadBand(caps: CameraCaps, zoom: number): number {
+    const { deadBandFovFraction, deadBandMinDegrees } = this.deps.settings;
+    return Math.max(
+      deadBandMinDegrees,
+      deadBandFovFraction * hfovAtZoom(caps.limits, zoom),
+    );
+  }
+
+  private async step(ref: TargetRef): Promise<void> {
+    const now = this.now();
+    const { camera, driver, settings } = this.deps;
+
+    const pose = this.deps.pose.read(now);
+    if (!pose.ok) {
+      this.lostSince = undefined;
+      await this.hold("error", `own ship data unavailable (${pose.reason})`);
+      return;
+    }
+
+    const target = this.deps.targets.read(ref, now);
+    if (!target.ok) {
+      this.aim = undefined;
+      this.lostSince ??= now;
+      if (now - this.lostSince >= settings.lostToHomeSeconds * 1000) {
+        this.unschedule();
+        this.release();
+        await this.safeStop();
+        await this.gotoHome();
+        this.emit();
+        return;
+      }
+      await this.hold("lost", `target ${target.reason}`);
+      this.error = undefined; // lost is a state of its own, not an error
+      this.emit();
+      return;
+    }
+    this.lostSince = undefined;
+    this.target = {
+      kind: target.target.kind,
+      id: target.target.id,
+      label: target.target.label,
+      position: target.target.position,
+      ...(target.target.length !== undefined && {
+        length: target.target.length,
+      }),
+    };
+
+    const height = camera.mounting.height ?? this.deps.pose.airHeight();
+    if (height === undefined) {
+      await this.hold(
+        "error",
+        "camera height unknown (set the mounting height or publish design.airHeight)",
+      );
+      return;
+    }
+
+    const caps = await driver.caps();
+    const aim = computeAim({
+      own: pose.pose,
+      target: target.target,
+      mounting: camera.mounting,
+      cameraHeight: height,
+      limits: caps.limits,
+      settings,
+    });
+    this.aim = aim;
+    const reachable = aim.reachable;
+
+    // Read the camera back when it gives true feedback and we have commanded it.
+    let cameraPose: CameraPose | undefined;
+    if (caps.feedback === "true" && this.lastCommand) {
+      cameraPose = await driver.pose();
+      this.poseSnapshot = cameraPose;
+    }
+
+    const last = this.lastCommand;
+    const band = this.deadBand(caps, last?.zoom ?? aim.zoom);
+    const moved =
+      !last ||
+      angularDistance(aim.pan, last.pan) > band ||
+      Math.abs(aim.tilt - last.tilt) > band ||
+      Math.abs(aim.zoom - last.zoom) / last.zoom > ZOOM_DEADBAND;
+    const ignored =
+      !!last &&
+      !!cameraPose &&
+      !cameraPose.moving &&
+      now - last.at > REISSUE_MS &&
+      (angularDistance(cameraPose.pan, last.pan) >
+        band * ARRIVAL_DEADBAND_FACTOR ||
+        Math.abs(cameraPose.tilt - last.tilt) > band * ARRIVAL_DEADBAND_FACTOR);
+
+    let commanded = false;
+    if (moved || ignored) {
+      const from = cameraPose ?? (await driver.pose().catch(() => undefined));
+      await driver.moveAbsolute({
+        pan: aim.pan,
+        tilt: aim.tilt,
+        zoom: aim.zoom,
+      });
+      const dPan = from ? angularDistance(from.pan, aim.pan) : 180;
+      const dTilt = from ? Math.abs(from.tilt - aim.tilt) : 90;
+      this.lastCommand = {
+        pan: aim.pan,
+        tilt: aim.tilt,
+        zoom: aim.zoom,
+        at: now,
+        slewMs:
+          Math.max(dPan / caps.maxPanSpeed, dTilt / caps.maxTiltSpeed) * 1000 +
+          SLEW_MARGIN_MS,
+      };
+      commanded = true;
+    }
+
+    // Arrival decides acquiring -> tracking.
+    const cmd = this.lastCommand!;
+    let arrived: boolean;
+    if (commanded) {
+      arrived = false;
+    } else if (cameraPose) {
+      arrived =
+        angularDistance(cameraPose.pan, cmd.pan) <=
+          band * ARRIVAL_DEADBAND_FACTOR &&
+        Math.abs(cameraPose.tilt - cmd.tilt) <= band * ARRIVAL_DEADBAND_FACTOR;
+    } else {
+      arrived = now - cmd.at >= cmd.slewMs;
+    }
+
+    const previous = this.state;
+    if (!reachable) this.state = "out-of-range";
+    else if (previous === "tracking" || arrived) this.state = "tracking";
+    else this.state = "acquiring";
+    this.error = undefined;
+    if (commanded || this.state !== previous) this.emit();
+  }
+
+  private emit(): void {
+    const snap = this.snapshot();
+    const key = JSON.stringify({
+      s: snap.state,
+      e: snap.error,
+      t: snap.target?.id,
+      a: snap.aim && [
+        snap.aim.pan.toFixed(1),
+        snap.aim.tilt.toFixed(1),
+        snap.aim.zoom.toFixed(2),
+        snap.aim.reason,
+      ],
+    });
+    if (key === this.lastEmitted) return;
+    this.lastEmitted = key;
+    this.deps.onChange?.(snap);
+  }
+}
