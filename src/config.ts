@@ -152,6 +152,12 @@ function parseCamera(
     warnings.push(`${label}: missing id, ignored`);
     return null;
   }
+  if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) {
+    warnings.push(
+      `${label}: id may only use letters, digits, - and _, ignored`,
+    );
+    return null;
+  }
   if (seen.has(id)) {
     warnings.push(`${label}: duplicate id "${id}", ignored`);
     return null;

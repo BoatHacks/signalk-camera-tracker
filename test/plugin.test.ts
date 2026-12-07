@@ -7,6 +7,12 @@ function fakeApp() {
     error: vi.fn(),
     setPluginStatus: vi.fn(),
     setPluginError: vi.fn(),
+    selfContext: "vessels.urn:mrn:imo:mmsi:111111111",
+    getSelfPath: vi.fn(),
+    getPath: vi.fn(),
+    handleMessage: vi.fn(),
+    registerPutHandler: vi.fn(),
+    getDataDirPath: () => "/nonexistent",
   };
 }
 
@@ -69,5 +75,42 @@ describe("plugin entry", () => {
     expect(() => p.stop()).not.toThrow();
     p.start({}, () => {});
     expect(() => p.stop()).not.toThrow();
+  });
+
+  const configured = {
+    cameras: [{ id: "mast", backend: "dahua", address: "127.0.0.1:1" }],
+  };
+
+  it("registers track, stop and home PUT handlers per camera", () => {
+    const app = fakeApp();
+    const p = plugin(app);
+    p.start(configured, () => {});
+    expect(
+      app.registerPutHandler.mock.calls.map((c) => c[1] as string),
+    ).toEqual([
+      "sensors.cameraTracker.mast.track",
+      "sensors.cameraTracker.mast.stop",
+      "sensors.cameraTracker.mast.home",
+    ]);
+    void p.stop();
+  });
+
+  it("answers a track PUT and rejects a malformed one", () => {
+    const app = fakeApp();
+    const p = plugin(app);
+    p.start(configured, () => {});
+    const track = app.registerPutHandler.mock.calls[0]![2] as (
+      context: string,
+      path: string,
+      value: unknown,
+      done: () => void,
+    ) => unknown;
+    const run = (value: unknown) => track("vessels.self", "p", value, () => {});
+    expect(run({})).toMatchObject({ state: "COMPLETED", statusCode: 400 });
+    expect(run({ target: { kind: "ais", id: "244060000" } })).toMatchObject({
+      statusCode: 200,
+    });
+    expect(app.handleMessage).toHaveBeenCalled();
+    void p.stop();
   });
 });

@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest";
+import { registerRoutes, type Router } from "../../src/api/routes.js";
+import { makeManager, SHIP } from "../helpers/fake-manager.js";
+import { CameraError } from "../../src/camera/driver.js";
+
+type Handler = Parameters<Router["get"]>[1];
+
+function setup(started = true) {
+  const routes = new Map<string, Handler>();
+  const access = new Map<string, string>();
+  const scoped = (level: string): Router => ({
+    get: (p, h) => {
+      routes.set(`GET ${p}`, h);
+      access.set(`GET ${p}`, level);
+    },
+    post: (p, h) => {
+      routes.set(`POST ${p}`, h);
+      access.set(`POST ${p}`, level);
+    },
+  });
+  const made = makeManager();
+  registerRoutes({ ...scoped("admin"), access: scoped }, () =>
+    started ? made.manager : undefined,
+  );
+  async function call(route: string, id?: string, body?: unknown) {
+    const out: { status: number; body?: unknown; type?: string } = {
+      status: 200,
+    };
+    const res = {
+      status(code: number) {
+        out.status = code;
+        return res;
+      },
+      json(value: unknown) {
+        out.body = value;
+      },
+      set(_name: string, value: string) {
+        out.type = value;
+        return res;
+      },
+      send(value: unknown) {
+        out.body = value;
+      },
+    };
+    await routes.get(route)!({ params: id ? { id } : {}, body }, res);
+    return out;
+  }
+  return { call, access, ...made };
+}
+
+describe("routes", () => {
+  it("opens reading to read-only users and control to read-write users", () => {
+    const { access } = setup();
+    expect(access.get("GET /cameras")).toBe("readonly");
+    expect(access.get("POST /cameras/:id/track")).toBe("readwrite");
+  });
+
+  it("lists cameras and candidates", async () => {
+    const { call } = setup();
+    expect((await call("GET /cameras")).body).toHaveLength(2);
+    expect((await call("GET /targets")).body).toHaveLength(1);
+  });
+
+  it("starts, reads and stops a session", async () => {
+    const { call, manager } = setup();
+    const started = await call("POST /cameras/:id/track", "mast", {
+      target: { kind: "ais", id: SHIP },
+    });
+    expect(started.status).toBe(200);
+    expect((await call("GET /cameras/:id/session", "mast")).body).toMatchObject(
+      { state: "acquiring" },
+    );
+    await call("POST /cameras/:id/stop", "mast");
+    expect(manager.session("mast")?.state).toBe("idle");
+  });
+
+  it("answers 404, 400, 502 and 503 as appropriate", async () => {
+    const { call, drivers } = setup();
+    expect((await call("GET /cameras/:id/session", "x")).status).toBe(404);
+    expect((await call("POST /cameras/:id/track", "mast", {})).status).toBe(
+      400,
+    );
+    drivers.get("mast")!.failNext = new CameraError(
+      "network",
+      "camera is not reachable",
+    );
+    expect((await call("POST /cameras/:id/home", "mast")).status).toBe(502);
+    expect((await setup(false).call("GET /cameras")).status).toBe(503);
+  });
+
+  it("passes the snapshot through", async () => {
+    const { call } = setup();
+    const out = await call("GET /cameras/:id/snapshot", "mast");
+    expect(out.type).toBe("image/jpeg");
+    expect(Buffer.isBuffer(out.body)).toBe(true);
+  });
+});

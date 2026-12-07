@@ -146,6 +146,14 @@ describe("mergeSettings cameras", () => {
     expect(warnings).toHaveLength(4);
   });
 
+  it("drops a camera id that cannot be part of a Signal K path", () => {
+    const { settings, warnings } = mergeSettings({
+      cameras: [{ ...valid, id: "mast.one" }],
+    });
+    expect(settings.cameras).toEqual([]);
+    expect(warnings).toHaveLength(1);
+  });
+
   it("drops duplicate camera ids, keeping the first", () => {
     const { settings, warnings } = mergeSettings({
       cameras: [valid, { ...valid, name: "Second" }],

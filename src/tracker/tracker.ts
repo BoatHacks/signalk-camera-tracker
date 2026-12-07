@@ -87,6 +87,7 @@ export class Tracker {
   private timer: NodeJS.Timeout | undefined;
   private watchdog: NodeJS.Timeout | undefined;
   private lastEmitted = "";
+  private zoomFraction: number | undefined;
   /** Bumped by start/stop and the watchdog: an older control step must not act. */
   private generation = 0;
   /** The move the camera is still carrying out. */
@@ -111,9 +112,11 @@ export class Tracker {
     return s;
   }
 
-  async start(ref: TargetRef): Promise<void> {
+  /** @param zoom fixed zoom as a fraction of the camera's range; omit for automatic. */
+  async start(ref: TargetRef, zoom?: number): Promise<void> {
     this.abandon();
     this.ref = ref;
+    this.zoomFraction = zoom;
     this.target = undefined;
     this.aim = undefined;
     this.error = undefined;
@@ -304,7 +307,7 @@ export class Tracker {
     const caps = await driver.caps();
     if (generation !== this.generation) return;
     this.throwMoveError();
-    const aim = computeAim({
+    const computed = computeAim({
       own: pose.pose,
       target: target.target,
       mounting: camera.mounting,
@@ -312,6 +315,14 @@ export class Tracker {
       limits: caps.limits,
       settings,
     });
+    const { zoomMin, zoomMax } = caps.limits;
+    const aim =
+      this.zoomFraction === undefined
+        ? computed
+        : {
+            ...computed,
+            zoom: zoomMin + this.zoomFraction * (zoomMax - zoomMin),
+          };
     this.aim = aim;
 
     // Read the camera back when it gives true feedback and we have commanded it.

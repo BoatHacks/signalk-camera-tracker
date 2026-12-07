@@ -80,11 +80,11 @@ Signal K PUT handlers on `vessels.self` (names provisional):
 - `sensors.cameraTracker.<cameraId>.track` — value `{ "target": { "kind": "ais"|"fused"|"position", "id": "...", "position": {...} }, "zoom": "auto"|<0..1> }`.
 - `sensors.cameraTracker.<cameraId>.stop`
 - `sensors.cameraTracker.<cameraId>.home`
-- Plugin REST routes under `/plugins/signalk-camera-tracker/`: `GET /cameras`, `GET /cameras/:id/session`, `GET /targets` (candidates), `POST /cameras/:id/calibrate-offset`.
+- Plugin REST routes under `/plugins/signalk-camera-tracker/`: `GET /cameras`, `GET /cameras/:id/session`, `GET /targets` (candidates), `GET /cameras/:id/snapshot`, `POST /cameras/:id/track|stop|home`, `POST /cameras/:id/calibrate-offset`. Reading needs read access and control needs write access, on servers that support per-route access levels; older servers keep all of them admin-only.
 
 ### 6.2 Events / Streaming
 
-- Signal K deltas: `sensors.cameraTracker.<cameraId>.state`, `.targetId`, `.pan`, `.tilt`, `.zoom`, `.bearing`, `.range`.
+- Signal K deltas: `sensors.cameraTracker.<cameraId>.state`, `.targetId`, `.pan`, `.tilt`, `.zoom`, `.bearing`, `.range`. Angles are radians; pan and tilt are the commanded aim in the camera's own frame; zoom is optical magnification. Values that do not apply are `null`.
 - Notifications on `error`, `lost` and `out-of-range` using Signal K notifications.
 
 ## 7. User Interface

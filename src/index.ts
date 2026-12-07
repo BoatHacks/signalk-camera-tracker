@@ -1,24 +1,111 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Plugin } from "@signalk/server-api";
+import { Publisher, type PublishedDelta } from "./api/publish.js";
+import { parseTrackRequest } from "./api/requests.js";
+import { registerRoutes, type AccessRouter } from "./api/routes.js";
+import { createDriver } from "./camera/factory.js";
 import { buildSchema, mergeSettings } from "./config.js";
-import type { PluginSettings } from "./types.js";
+import type { DataApi } from "./signalk.js";
+import {
+  SessionManager,
+  type SessionStore,
+} from "./tracker/session-manager.js";
 
-// Plugin entry point. For now it only handles lifecycle and configuration;
-// pose, target, camera and tracker components are wired in here by later
-// milestones (see ARCHITECTURE.md §2 and docs/plans/README.md).
+// Plugin entry point: configuration, wiring and the Signal K PUT handlers
+// (ARCHITECTURE.md §2.6).
+
+export interface ActionResult {
+  state: "COMPLETED" | "PENDING";
+  statusCode?: number;
+  message?: string;
+}
+
+type ActionHandler = (
+  context: string,
+  path: string,
+  value: unknown,
+  done: (result: ActionResult) => void,
+) => ActionResult;
 
 /** The part of the Signal K server API this plugin uses. */
-export interface App {
+export interface App extends DataApi {
   debug(msg: string): void;
   error(msg: string): void;
   setPluginStatus(msg: string): void;
   setPluginError(msg: string): void;
+  handleMessage(id: string, delta: PublishedDelta): void;
+  registerPutHandler(
+    context: string,
+    path: string,
+    handler: ActionHandler,
+  ): void;
+  getDataDirPath(): string;
 }
 
-export default function plugin(app: App): Plugin {
-  let settings: PluginSettings | null = null;
+const PLUGIN_ID = "signalk-camera-tracker";
 
+function fileStore(app: App): SessionStore {
+  const file = () => join(app.getDataDirPath(), "sessions.json");
   return {
-    id: "signalk-camera-tracker",
+    load() {
+      try {
+        return JSON.parse(readFileSync(file(), "utf8")) as unknown;
+      } catch {
+        return undefined;
+      }
+    },
+    save(value) {
+      try {
+        writeFileSync(file(), JSON.stringify(value));
+      } catch (e) {
+        app.error(`could not save sessions: ${String(e)}`);
+      }
+    },
+  };
+}
+
+const done = (statusCode: number, message?: string): ActionResult => ({
+  state: "COMPLETED",
+  statusCode,
+  ...(message && { message }),
+});
+
+export default function plugin(app: App): Plugin {
+  let manager: SessionManager | undefined;
+
+  function registerPuts(id: string): void {
+    const path = (action: string) => `sensors.cameraTracker.${id}.${action}`;
+    app.registerPutHandler(
+      "vessels.self",
+      path("track"),
+      (_context, _path, value) => {
+        const request = parseTrackRequest(value);
+        if (!request.ok) return done(400, request.message);
+        if (!manager?.has(id)) return done(503, "plugin is not running");
+        void manager.track(id, request.ref, request.zoom);
+        return done(200);
+      },
+    );
+    for (const action of ["stop", "home"] as const) {
+      app.registerPutHandler(
+        "vessels.self",
+        path(action),
+        (_context, _path, _value, reply) => {
+          if (!manager?.has(id)) return done(503, "plugin is not running");
+          manager[action](id).then(
+            () => reply(done(200)),
+            (e: unknown) =>
+              reply(done(502, e instanceof Error ? e.message : "failed")),
+          );
+          return { state: "PENDING" };
+        },
+      );
+    }
+  }
+
+  const instance: Plugin = {
+    id: PLUGIN_ID,
     name: "Camera Tracker",
     description:
       "Points boat-mounted PTZ cameras at AIS, radar or manually chosen targets.",
@@ -26,20 +113,48 @@ export default function plugin(app: App): Plugin {
     schema: () => buildSchema(),
 
     start(config: object) {
-      const { settings: merged, warnings } = mergeSettings(config);
-      settings = merged;
+      const { settings, warnings } = mergeSettings(config);
       for (const warning of warnings) app.debug(`config: ${warning}`);
-      const n = settings.cameras.length;
-      app.setPluginStatus(
-        n === 0
-          ? "No cameras configured"
-          : `${n} camera${n === 1 ? "" : "s"} configured, idle`,
+      const publisher = new Publisher((delta) =>
+        app.handleMessage(PLUGIN_ID, delta),
       );
+      const states = new Map<string, string>();
+      const status = () => {
+        const n = settings.cameras.length;
+        if (n === 0) return app.setPluginStatus("No cameras configured");
+        const busy = [...states.values()].filter((s) => s !== "idle").length;
+        app.setPluginStatus(
+          `${n} camera${n === 1 ? "" : "s"} configured, ${busy ? `${busy} tracking` : "idle"}`,
+        );
+      };
+      manager = new SessionManager({
+        settings,
+        data: app,
+        createDriver: (camera) =>
+          createDriver(camera, {
+            speedFraction: settings.maxSlewSpeedFraction,
+          }),
+        publish: (snapshot) => {
+          publisher.publish(snapshot);
+          states.set(snapshot.cameraId, snapshot.state);
+          status();
+        },
+        store: fileStore(app),
+      });
+      for (const camera of settings.cameras) registerPuts(camera.id);
+      status();
+      void manager.resume();
     },
 
     stop() {
-      settings = null;
+      manager?.dispose();
+      manager = undefined;
       app.setPluginStatus("Stopped");
     },
   };
+
+  return Object.assign(instance, {
+    registerWithRouter: (router: AccessRouter) =>
+      registerRoutes(router, () => manager),
+  });
 }
