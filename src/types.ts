@@ -32,6 +32,14 @@ export interface OnvifMapping {
   zoomMax?: number;
 }
 
+/** One measurement of what the camera's zoom reading really means. */
+export interface ZoomPoint {
+  /** Magnification the camera reports. */
+  reported: number;
+  /** Magnification measured in the picture, relative to the widest setting. */
+  actual: number;
+}
+
 export interface CameraConfig {
   id: string;
   name: string;
@@ -47,6 +55,8 @@ export interface CameraConfig {
   homePreset?: string;
   /** Horizontal field of view at the widest zoom, degrees (cameras do not report it). Default 60. */
   hfovWide?: number;
+  /** Corrects the camera's zoom reading; rising in both values. */
+  zoomCalibration?: ZoomPoint[];
 }
 
 export interface PluginSettings {

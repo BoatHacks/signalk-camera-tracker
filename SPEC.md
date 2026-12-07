@@ -156,6 +156,7 @@ The dead-band and zoom fill fraction are the least certain and should be tuned a
 - The maximum slew speed setting applies to ONVIF absolute moves; the Dahua's `PositionABS` has no speed argument.
 - **Target selection through fused targets**: reading `targets.*` and `sameAs` avoids tracking the same boat twice and lets radar/MARPA targets without AIS be tracked.
 - **Absolute moves, not velocity control, drive tracking.** On the reference Dahua an absolute move blocks until it is done and cannot be aborted (continuous moves can), but tracking steps are small and finish within a second and need no velocity controller. Large slews are split into 30° steps so a stop takes effect within about 2 s. Measurements: `docs/plans/m6-control-measurements.md`.
+- **Zoom calibration is a per-camera table in Plugin Config** (reported zoom, measured magnification). The reference camera's reading overstates the magnification (3.95 reported is about 2.9), which would make the field of view the plugin assumes too narrow. The table is applied between the driver and everything else, so it works for both backends; empty means trust the camera. There is no automatic measurement.
 - **Several cameras, one target each** for the MVP: keeps the control loop simple.
 
 ## 13. Open Questions

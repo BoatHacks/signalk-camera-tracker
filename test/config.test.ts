@@ -132,6 +132,43 @@ describe("mergeSettings cameras", () => {
     });
   });
 
+  it("keeps a zoom calibration sorted by the reported value", () => {
+    const { settings, warnings } = mergeSettings({
+      cameras: [
+        {
+          ...valid,
+          zoomCalibration: [
+            { reported: 3.95, actual: 2.9 },
+            { reported: 2.4, actual: 1.85 },
+            { reported: "x" },
+          ],
+        },
+      ],
+    });
+    expect(settings.cameras[0]?.zoomCalibration).toEqual([
+      { reported: 2.4, actual: 1.85 },
+      { reported: 3.95, actual: 2.9 },
+    ]);
+    expect(warnings).toHaveLength(1);
+  });
+
+  it("ignores a zoom calibration that does not rise steadily", () => {
+    const { settings, warnings } = mergeSettings({
+      cameras: [
+        {
+          ...valid,
+          zoomCalibration: [
+            { reported: 2, actual: 3 },
+            { reported: 3, actual: 2 },
+          ],
+        },
+      ],
+    });
+    expect(settings.cameras[0]).toBeDefined();
+    expect(settings.cameras[0]?.zoomCalibration).toBeUndefined();
+    expect(warnings).toHaveLength(1);
+  });
+
   it("drops invalid cameras with a warning", () => {
     const { settings, warnings } = mergeSettings({
       cameras: [
@@ -179,6 +216,9 @@ describe("buildSchema", () => {
       SCHEMA_DEFAULTS.tickRateHz,
     );
     expect(schema.properties.cameras.type).toBe("array");
+    expect(schema.properties.cameras.items.properties).toHaveProperty(
+      "zoomCalibration",
+    );
     expect(schema.properties.cameras.items.required).toEqual(
       expect.arrayContaining(["id", "backend", "address"]),
     );

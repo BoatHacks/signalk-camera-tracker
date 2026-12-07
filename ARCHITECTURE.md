@@ -101,6 +101,7 @@ All angles at the interface are degrees in the camera's own native frame (pan 0-
 
 - **OnvifDriver.** Own minimal SOAP client (`onvif-soap.ts`: WS-Security UsernameToken digest stamped with the camera's own clock, regex parsing of the few responses used). Maps ONVIF's −1…1 spaces to degrees from the per-camera mapping. Declares `feedback: 'commanded'` and answers `pose()` from the last command, so the camera is not polled while it moves.
 - **DahuaDriver.** HTTP digest to `/cgi-bin/ptz.cgi` (`PositionABS`, `start|stop` with `Left|Right|Up|Down|LeftUp|…`, `GotoPreset`, `getStatus`) and `configManager.cgi` for reads. Declares `feedback: 'true'`. Native units are already degrees.
+- `zoom-calibration.ts` wraps a driver when the camera has a calibration table, so limits, poses and commands above it are in real magnification.
 - Motion commands go to a camera one at a time; `stop()` goes ahead of them and drops any still queued; status and snapshot requests never wait for a move.
 
 ### 2.5 Tracker and session manager

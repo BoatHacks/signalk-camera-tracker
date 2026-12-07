@@ -27,6 +27,15 @@ describe("createDriver", () => {
     d.close();
   });
 
+  it("applies a zoom calibration on top of the backend", () => {
+    const d = createDriver({
+      ...base,
+      zoomCalibration: [{ reported: 4, actual: 3 }],
+    });
+    expect(d).not.toBeInstanceOf(DahuaDriver);
+    d.close();
+  });
+
   it("creates an ONVIF driver for the onvif backend", () => {
     const d = createDriver({ ...base, backend: "onvif" });
     expect(d).toBeInstanceOf(OnvifDriver);

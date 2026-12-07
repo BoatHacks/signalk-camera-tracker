@@ -3,6 +3,7 @@ import type {
   Mounting,
   OnvifMapping,
   PluginSettings,
+  ZoomPoint,
 } from "./types.js";
 
 // Plugin configuration: the JSON schema shown in the Signal K admin UI, the
@@ -136,6 +137,41 @@ function parseOnvif(raw: unknown): OnvifMapping | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 
+function parseZoomCalibration(
+  raw: unknown,
+  label: string,
+  warnings: string[],
+): ZoomPoint[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const inRange = (v: unknown): v is number => finite(v) && v >= 1 && v <= 200;
+  const points: ZoomPoint[] = [];
+  for (const p of raw) {
+    if (isRecord(p) && inRange(p.reported) && inRange(p.actual)) {
+      points.push({ reported: p.reported, actual: p.actual });
+    } else {
+      warnings.push(
+        `${label}: zoom calibration row needs two numbers from 1, ignored`,
+      );
+    }
+  }
+  points.sort((a, b) => a.reported - b.reported);
+  const rising = points.every((p, i) => {
+    const before = points[i - 1] ?? (p.reported > 1 ? ONE : undefined);
+    return (
+      !before || (p.reported > before.reported && p.actual > before.actual)
+    );
+  });
+  if (!rising) {
+    warnings.push(
+      `${label}: zoom calibration must rise in both columns, not used`,
+    );
+    return undefined;
+  }
+  return points.length ? points : undefined;
+}
+
+const ONE: ZoomPoint = { reported: 1, actual: 1 };
+
 function parseCamera(
   raw: unknown,
   index: number,
@@ -193,6 +229,12 @@ function parseCamera(
   if (finite(raw.hfovWide) && raw.hfovWide >= 10 && raw.hfovWide <= 170) {
     camera.hfovWide = raw.hfovWide;
   }
+  const zoomCalibration = parseZoomCalibration(
+    raw.zoomCalibration,
+    `${label} "${id}"`,
+    warnings,
+  );
+  if (zoomCalibration) camera.zoomCalibration = zoomCalibration;
   return camera;
 }
 
@@ -306,6 +348,30 @@ export function buildSchema() {
               default: 60,
               minimum: 10,
               maximum: 170,
+            },
+            zoomCalibration: {
+              type: "array" as const,
+              title: "Zoom calibration (optional)",
+              description:
+                "For cameras whose zoom reading is not the real magnification. At a few zoom settings, note the zoom the camera reports and measure how much larger an object is in the picture than at the widest setting. Leave empty to trust the camera.",
+              items: {
+                type: "object" as const,
+                required: ["reported", "actual"],
+                properties: {
+                  reported: {
+                    type: "number" as const,
+                    title: "Zoom the camera reports",
+                    minimum: 1,
+                    maximum: 200,
+                  },
+                  actual: {
+                    type: "number" as const,
+                    title: "Measured magnification",
+                    minimum: 1,
+                    maximum: 200,
+                  },
+                },
+              },
             },
             mounting: {
               type: "object" as const,
