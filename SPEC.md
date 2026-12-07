@@ -80,7 +80,7 @@ Signal K PUT handlers on `vessels.self` (names provisional):
 - `sensors.cameraTracker.<cameraId>.track` — value `{ "target": { "kind": "ais"|"fused"|"position", "id": "...", "position": {...} }, "zoom": "auto"|<0..1> }`.
 - `sensors.cameraTracker.<cameraId>.stop`
 - `sensors.cameraTracker.<cameraId>.home`
-- Plugin REST routes under `/plugins/signalk-camera-tracker/`: `GET /cameras`, `GET /cameras/:id/session`, `GET /targets` (candidates), `GET /cameras/:id/snapshot`, `POST /cameras/:id/track|stop|home`, `POST /cameras/:id/calibrate-offset`. Reading needs read access and control needs write access, on servers that support per-route access levels; older servers keep all of them admin-only.
+- Plugin REST routes under `/plugins/signalk-camera-tracker/`: `GET /cameras`, `GET /cameras/:id/session`, `GET /targets` (candidates), `GET /cameras/:id/snapshot`, `POST /cameras/:id/track|stop|home|move`, `POST /cameras/:id/calibrate-offset` (admin only). A manual `move` stops by itself after 1.5 s unless renewed. Reading needs read access and control needs write access, on servers that support per-route access levels; older servers keep all of them admin-only.
 
 ### 6.2 Events / Streaming
 
@@ -129,7 +129,7 @@ The dead-band and zoom fill fraction are the least certain and should be tuned a
 - Pan, tilt and zoom computed from heading, roll/pitch, range and target size (AIS length or a default).
 - Pan dead zone and target-lost handling with a configurable release to a home preset.
 - Webapp and a Freeboard-SK overlay (FOV cone, target marker, controls).
-- Mounting calibration by pointing the camera at a known mark.
+- Mounting calibration by pointing the camera at a known mark (solves the pan-zero offset; the mast's offset from the GPS antenna is entered by hand).
 - Reading the position and state through Signal K deltas.
 
 ### 10.2 Post-MVP / Deferred

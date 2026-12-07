@@ -6,11 +6,12 @@ import { parseTrackRequest } from "./api/requests.js";
 import { registerRoutes, type AccessRouter } from "./api/routes.js";
 import { createDriver } from "./camera/factory.js";
 import { buildSchema, mergeSettings } from "./config.js";
-import type { DataApi } from "./signalk.js";
+import { isRecord, type DataApi } from "./signalk.js";
 import {
   SessionManager,
   type SessionStore,
 } from "./tracker/session-manager.js";
+import type { CameraConfig } from "./types.js";
 
 // Plugin entry point: configuration, wiring and the Signal K PUT handlers
 // (ARCHITECTURE.md §2.6).
@@ -41,6 +42,7 @@ export interface App extends DataApi {
     handler: ActionHandler,
   ): void;
   getDataDirPath(): string;
+  savePluginOptions?(options: object, done: (error?: unknown) => void): void;
 }
 
 const PLUGIN_ID = "signalk-camera-tracker";
@@ -104,6 +106,27 @@ export default function plugin(app: App): Plugin {
     }
   }
 
+  /** Write a calibrated pan zero back into the saved plugin configuration. */
+  function saveMounting(config: object, camera: CameraConfig): void {
+    const cameras = (config as { cameras?: unknown }).cameras;
+    if (!Array.isArray(cameras)) return;
+    const saved = cameras.find(
+      (c): c is Record<string, unknown> =>
+        isRecord(c) && typeof c.id === "string" && c.id.trim() === camera.id,
+    );
+    if (!saved) return;
+    saved.mounting = {
+      ...(isRecord(saved.mounting) ? saved.mounting : {}),
+      panZero: camera.mounting.panZero,
+    };
+    app.savePluginOptions?.(config, (e) => {
+      if (e)
+        app.error(
+          `could not save the calibration: ${e instanceof Error ? e.message : "unknown error"}`,
+        );
+    });
+  }
+
   const instance: Plugin = {
     id: PLUGIN_ID,
     name: "Camera Tracker",
@@ -140,6 +163,7 @@ export default function plugin(app: App): Plugin {
           status();
         },
         store: fileStore(app),
+        saveMounting: (camera) => saveMounting(config, camera),
       });
       for (const camera of settings.cameras) registerPuts(camera.id);
       status();

@@ -1,5 +1,9 @@
 import { CameraError } from "../camera/driver.js";
-import type { SessionManager } from "../tracker/session-manager.js";
+import { isRecord } from "../signalk.js";
+import {
+  UnavailableError,
+  type SessionManager,
+} from "../tracker/session-manager.js";
 import { parseTrackRequest } from "./requests.js";
 
 // REST routes under /plugins/signalk-camera-tracker/ (SPEC.md §6.1). Reading is
@@ -54,9 +58,14 @@ export function registerRoutes(
       try {
         await handler(m, req, res);
       } catch (e) {
-        const camera = e instanceof CameraError;
-        res.status(camera ? 502 : 500).json({
-          message: camera ? e.message : "unexpected error",
+        const status =
+          e instanceof CameraError
+            ? 502
+            : e instanceof UnavailableError
+              ? 409
+              : 500;
+        res.status(status).json({
+          message: status === 500 ? "unexpected error" : (e as Error).message,
         });
       }
     };
@@ -114,6 +123,40 @@ export function registerRoutes(
     forCamera(async (m, id, _req, res) => {
       await m.home(id);
       res.json(m.session(id));
+    }),
+  );
+  write.post(
+    "/cameras/:id/move",
+    forCamera(async (m, id, req, res) => {
+      const body = isRecord(req.body) ? req.body : {};
+      const { pan, tilt } = body;
+      const ok = (v: unknown): v is number =>
+        typeof v === "number" && Math.abs(v) <= 1;
+      if (!ok(pan) || !ok(tilt)) {
+        res.status(400).json({ message: "pan and tilt must be -1..1" });
+        return;
+      }
+      await m.jog(id, { pan, tilt });
+      res.json(m.session(id));
+    }),
+  );
+  // Changes the stored mounting, so no access level: admin only.
+  router.post(
+    "/cameras/:id/calibrate-offset",
+    forCamera(async (m, id, req, res) => {
+      const body = isRecord(req.body) ? req.body : {};
+      const request = parseTrackRequest({
+        target: { kind: "position", position: body.position },
+      });
+      if (!request.ok || request.ref.kind !== "position") {
+        res.status(400).json({ message: "position is missing or not valid" });
+        return;
+      }
+      const mark = {
+        latitude: request.ref.lat,
+        longitude: request.ref.lon,
+      };
+      res.json(await m.calibrate(id, mark, body.apply === true));
     }),
   );
 }

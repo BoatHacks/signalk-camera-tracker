@@ -1,5 +1,6 @@
 import { parseTrackRequest } from "../api/requests.js";
 import type { CameraDriver } from "../camera/driver.js";
+import { solvePanZero, type PanZeroSolution } from "../geometry/calibration.js";
 import { PoseSource } from "../pose/pose-source.js";
 import { isRecord, type DataApi } from "../signalk.js";
 import {
@@ -25,6 +26,8 @@ export interface SessionManagerDeps {
   createDriver: (camera: CameraConfig) => CameraDriver;
   publish: (snapshot: TrackerSnapshot) => void;
   store?: SessionStore;
+  /** Persist a camera whose mounting was calibrated. */
+  saveMounting?: (camera: CameraConfig) => void;
   now?: () => number;
   autoRun?: boolean;
 }
@@ -40,7 +43,18 @@ export interface CameraSummary {
   session: TrackerSnapshot;
 }
 
+/** A manual move that is not renewed within this time is stopped. */
+const JOG_TIMEOUT_MS = 1500;
+
+/** A request that cannot be carried out in the current situation. */
+export class UnavailableError extends Error {}
+
+export interface Calibration extends PanZeroSolution {
+  applied: boolean;
+}
+
 interface Entry {
+  jogTimer?: NodeJS.Timeout;
   config: CameraConfig;
   driver: CameraDriver;
   tracker: Tracker;
@@ -54,6 +68,7 @@ interface Remembered {
 export class SessionManager {
   private readonly entries = new Map<string, Entry>();
   private readonly targets: TargetSource;
+  private readonly pose: PoseSource;
   private readonly remembered = new Map<string, Remembered>();
   private readonly now: () => number;
 
@@ -61,13 +76,13 @@ export class SessionManager {
     const { settings, data } = deps;
     this.now = deps.now ?? Date.now;
     this.targets = new TargetSource(data, settings);
-    const pose = new PoseSource(data, settings);
+    this.pose = new PoseSource(data, settings);
     for (const config of settings.cameras) {
       const driver = deps.createDriver(config);
       const tracker = new Tracker({
         camera: config,
         driver,
-        pose,
+        pose: this.pose,
         targets: this.targets,
         settings,
         now: this.now,
@@ -141,6 +156,7 @@ export class SessionManager {
   }
 
   async track(id: string, ref: TargetRef, zoom?: number): Promise<void> {
+    this.endJog(this.entry(id));
     const started = this.entry(id).tracker.start(ref, zoom);
     this.remembered.set(id, { ref, ...(zoom !== undefined && { zoom }) });
     this.persist();
@@ -153,16 +169,81 @@ export class SessionManager {
   }
 
   async stop(id: string): Promise<void> {
-    const { tracker } = this.entry(id);
+    const entry = this.entry(id);
+    this.endJog(entry);
     this.forget(id);
-    await tracker.stop();
+    await entry.tracker.stop();
+  }
+
+  private endJog(entry: Entry): void {
+    if (entry.jogTimer) clearTimeout(entry.jogTimer);
+    delete entry.jogTimer;
+  }
+
+  /**
+   * Move by hand; each axis -1..1. Ends tracking. The camera stops on its own
+   * unless the call is repeated, so a lost connection cannot leave it turning.
+   */
+  async jog(
+    id: string,
+    velocity: { pan: number; tilt: number },
+  ): Promise<void> {
+    const entry = this.entry(id);
+    if (entry.tracker.snapshot().state !== "idle") await this.stop(id);
+    this.endJog(entry);
+    if (velocity.pan === 0 && velocity.tilt === 0) {
+      await entry.driver.stop();
+      return;
+    }
+    entry.jogTimer = setTimeout(() => {
+      delete entry.jogTimer;
+      entry.driver.stop().catch(() => undefined);
+    }, JOG_TIMEOUT_MS);
+    await entry.driver.moveVelocity(velocity);
+  }
+
+  /** Pan zero from where the camera points now, which must be at the mark. */
+  async calibrate(
+    id: string,
+    mark: { latitude: number; longitude: number },
+    apply = false,
+  ): Promise<Calibration> {
+    const { driver, config } = this.entry(id);
+    const own = this.pose.read(this.now());
+    if (!own.ok) {
+      throw new UnavailableError(`own ship data unavailable (${own.reason})`);
+    }
+    const height = config.mounting.height ?? this.pose.airHeight();
+    if (height === undefined) {
+      throw new UnavailableError("camera height unknown");
+    }
+    const { limits } = await driver.caps();
+    const observed = await driver.pose();
+    if (observed.moving) {
+      throw new UnavailableError("the camera is still moving");
+    }
+    const solution = solvePanZero(
+      {
+        own: own.pose,
+        target: { position: { lat: mark.latitude, lon: mark.longitude } },
+        mounting: config.mounting,
+        cameraHeight: height,
+        limits,
+        settings: this.deps.settings,
+      },
+      observed,
+    );
+    if (apply) {
+      config.mounting.panZero = Number(solution.panZero.toFixed(2));
+      this.deps.saveMounting?.(config);
+    }
+    return { ...solution, applied: apply };
   }
 
   /** Stop tracking and go to the home preset; rejects if the camera fails. */
   async home(id: string): Promise<void> {
-    const { tracker, driver, config } = this.entry(id);
-    this.forget(id);
-    await tracker.stop();
+    const { driver, config } = this.entry(id);
+    await this.stop(id);
     if (config.homePreset) await driver.gotoPreset(config.homePreset);
   }
 
@@ -186,7 +267,9 @@ export class SessionManager {
 
   /** Plugin shutdown: stop every camera, keeping what was tracked for resume. */
   dispose(): void {
-    for (const { tracker, driver } of this.entries.values()) {
+    for (const entry of this.entries.values()) {
+      const { tracker, driver } = entry;
+      this.endJog(entry);
       tracker.dispose();
       this.deps.publish(tracker.snapshot());
       driver.close();

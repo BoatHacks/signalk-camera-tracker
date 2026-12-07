@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { makeManager, memoryStore, SHIP } from "../helpers/fake-manager.js";
 
 const ref = { kind: "ais" as const, id: SHIP };
@@ -87,5 +87,50 @@ describe("SessionManager", () => {
     });
     await expect(damaged.manager.resume()).resolves.toBeUndefined();
     expect(damaged.manager.session("mast")?.state).toBe("idle");
+  });
+});
+
+describe("manual control and calibration", () => {
+  it("jogs the camera, ending any tracking, and stops by itself", async () => {
+    vi.useFakeTimers();
+    const { manager, drivers } = makeManager();
+    const camera = drivers.get("mast")!;
+    await manager.track("mast", ref);
+    await manager.jog("mast", { pan: 0.5, tilt: 0 });
+    expect(manager.session("mast")?.state).toBe("idle");
+    expect(camera.commands.at(-1)).toBe("vel");
+    await vi.advanceTimersByTimeAsync(1000);
+    await manager.jog("mast", { pan: 0.5, tilt: 0 });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(camera.commands.at(-1)).toBe("vel");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(camera.commands.at(-1)).toBe("stop");
+    vi.useRealTimers();
+  });
+
+  it("suggests a pan zero from the current pose, and applies it on request", async () => {
+    const { manager, drivers } = makeManager();
+    drivers.get("mast")!.current = { pan: 90, tilt: 1, zoom: 1, moving: false };
+    // Own heading is north and the mark is due east of the boat.
+    const mark = { latitude: 40.6, longitude: 0.62 };
+    const result = await manager.calibrate("mast", mark);
+    expect(result.panZero).toBeCloseTo(0, 1);
+    drivers.get("mast")!.current = {
+      pan: 200,
+      tilt: 1,
+      zoom: 1,
+      moving: false,
+    };
+    const applied = await manager.calibrate("mast", mark, true);
+    expect(applied.panZero).toBeCloseTo(110, 1);
+    expect(manager.cameras()[0]?.mounting.panZero).toBeCloseTo(110, 1);
+  });
+
+  it("refuses to calibrate while the camera is moving", async () => {
+    const { manager, drivers } = makeManager();
+    drivers.get("mast")!.current.moving = true;
+    await expect(
+      manager.calibrate("mast", { latitude: 40.6, longitude: 0.62 }),
+    ).rejects.toThrow(/moving/);
   });
 });

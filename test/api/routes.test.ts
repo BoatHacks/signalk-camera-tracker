@@ -88,6 +88,25 @@ describe("routes", () => {
     expect((await setup(false).call("GET /cameras")).status).toBe(503);
   });
 
+  it("jogs and calibrates, calibration being admin-only", async () => {
+    const { call, access, drivers } = setup();
+    expect(access.get("POST /cameras/:id/calibrate-offset")).toBe("admin");
+    expect(access.get("POST /cameras/:id/move")).toBe("readwrite");
+    await call("POST /cameras/:id/move", "mast", { pan: 1, tilt: 0 });
+    expect(drivers.get("mast")!.commands.at(-1)).toBe("vel");
+    expect(
+      (await call("POST /cameras/:id/move", "mast", { pan: 5 })).status,
+    ).toBe(400);
+    const result = await call("POST /cameras/:id/calibrate-offset", "mast", {
+      position: { latitude: 40.6, longitude: 0.62 },
+    });
+    expect(result.body).toHaveProperty("panZero");
+    expect(
+      (await call("POST /cameras/:id/calibrate-offset", "mast", {})).status,
+    ).toBe(400);
+    await call("POST /cameras/:id/stop", "mast");
+  });
+
   it("passes the snapshot through", async () => {
     const { call } = setup();
     const out = await call("GET /cameras/:id/snapshot", "mast");

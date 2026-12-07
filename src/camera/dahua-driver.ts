@@ -225,7 +225,12 @@ export class DahuaDriver implements CameraDriver {
       if (this.active) await this.stop();
       return;
     }
-    if (this.active && this.active !== dir) await this.stop();
+    // A stop() arriving while this waits must win over the move.
+    let generation = this.generation;
+    if (this.active && this.active !== dir) {
+      generation += 1;
+      await this.stop();
+    }
     const horizontal = level(velocity.pan);
     const vertical = level(velocity.tilt);
     const single =
@@ -235,6 +240,7 @@ export class DahuaDriver implements CameraDriver {
     this.active = dir;
     await this.move(
       `action=start&channel=1&code=${dir}&arg1=${arg1}&arg2=${arg2}&arg3=0`,
+      generation,
     );
   }
 
