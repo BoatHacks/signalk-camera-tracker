@@ -158,6 +158,9 @@ function parseCamera(
   if (profile) camera.profile = profile;
   const homePreset = str(raw.homePreset);
   if (homePreset) camera.homePreset = homePreset;
+  if (finite(raw.hfovWide) && raw.hfovWide >= 10 && raw.hfovWide <= 170) {
+    camera.hfovWide = raw.hfovWide;
+  }
   return camera;
 }
 
@@ -254,6 +257,13 @@ export function buildSchema() {
             homePreset: {
               type: "string" as const,
               title: "Home preset token (optional)",
+            },
+            hfovWide: {
+              type: "number" as const,
+              title: "Horizontal field of view at widest zoom (deg)",
+              default: 60,
+              minimum: 10,
+              maximum: 170,
             },
             mounting: {
               type: "object" as const,

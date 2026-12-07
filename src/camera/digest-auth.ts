@@ -1,0 +1,132 @@
+import { createHash, randomBytes } from "node:crypto";
+import { CameraError } from "./driver.js";
+
+// A small HTTP digest-authentication client (RFC 7616, MD5, qop=auth) over
+// Node's fetch, with a hard per-request timeout. Cameras need this and the
+// request timeout matters: some stall under load (SPEC.md §1.2).
+
+const md5 = (s: string) => createHash("md5").update(s).digest("hex");
+
+interface Challenge {
+  realm: string;
+  nonce: string;
+  opaque?: string;
+  qop?: string;
+}
+
+export interface DigestResponse {
+  status: number;
+  body: Buffer;
+  contentType: string;
+}
+
+function parseChallenge(header: string | null): Challenge | undefined {
+  if (!header) return undefined;
+  const m = /Digest\s+(.*)$/i.exec(header);
+  if (!m) return undefined;
+  const fields: Record<string, string> = {};
+  for (const kv of m[1]!.matchAll(/(\w+)=(?:"([^"]*)"|([^,\s]+))/g)) {
+    fields[kv[1]!.toLowerCase()] = kv[2] ?? kv[3] ?? "";
+  }
+  if (!fields.realm || !fields.nonce) return undefined;
+  const challenge: Challenge = { realm: fields.realm, nonce: fields.nonce };
+  if (fields.opaque) challenge.opaque = fields.opaque;
+  // The server may offer several qop values; "auth" is the one we speak.
+  if (
+    fields.qop
+      ?.split(",")
+      .map((q) => q.trim())
+      .includes("auth")
+  )
+    challenge.qop = "auth";
+  return challenge;
+}
+
+export class DigestClient {
+  private challenge: Challenge | undefined;
+  private nc = 0;
+
+  constructor(
+    private readonly baseUrl: string,
+    private readonly user: string,
+    private readonly password: string,
+    private readonly timeoutMs = 4000,
+  ) {}
+
+  private authorization(method: string, uri: string): string {
+    const c = this.challenge!;
+    this.nc += 1;
+    const nc = this.nc.toString(16).padStart(8, "0");
+    const cnonce = randomBytes(8).toString("hex");
+    const ha1 = md5(`${this.user}:${c.realm}:${this.password}`);
+    const ha2 = md5(`${method}:${uri}`);
+    const response = c.qop
+      ? md5(`${ha1}:${c.nonce}:${nc}:${cnonce}:${c.qop}:${ha2}`)
+      : md5(`${ha1}:${c.nonce}:${ha2}`);
+    const parts = [
+      `username="${this.user}"`,
+      `realm="${c.realm}"`,
+      `nonce="${c.nonce}"`,
+      `uri="${uri}"`,
+      `response="${response}"`,
+    ];
+    if (c.qop) parts.push(`qop=${c.qop}`, `nc=${nc}`, `cnonce="${cnonce}"`);
+    if (c.opaque) parts.push(`opaque="${c.opaque}"`);
+    return `Digest ${parts.join(", ")}`;
+  }
+
+  async request(
+    pathAndQuery: string,
+    init: {
+      method?: string;
+      body?: string;
+      headers?: Record<string, string>;
+    } = {},
+  ): Promise<DigestResponse> {
+    const url = new URL(pathAndQuery, this.baseUrl);
+    const uri = url.pathname + url.search;
+    const method = init.method ?? "GET";
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const headers: Record<string, string> = { ...init.headers };
+      if (this.challenge)
+        headers.Authorization = this.authorization(method, uri);
+      let res: Response;
+      let body: Buffer;
+      try {
+        const fetchInit: RequestInit = {
+          method,
+          headers,
+          signal: AbortSignal.timeout(this.timeoutMs),
+        };
+        if (init.body !== undefined) fetchInit.body = init.body;
+        res = await fetch(url, fetchInit);
+        body = Buffer.from(await res.arrayBuffer());
+      } catch (e) {
+        const name = e instanceof Error ? e.name : "";
+        if (name === "TimeoutError" || name === "AbortError") {
+          throw new CameraError(
+            "timeout",
+            `camera did not answer within ${this.timeoutMs} ms`,
+          );
+        }
+        throw new CameraError("network", "camera is not reachable");
+      }
+      if (res.status === 401) {
+        const fresh = parseChallenge(res.headers.get("www-authenticate"));
+        if (!fresh || attempt === 1) {
+          throw new CameraError("auth", "camera rejected the credentials");
+        }
+        this.challenge = fresh;
+        this.nc = 0;
+        continue;
+      }
+      return {
+        status: res.status,
+        body,
+        contentType: res.headers.get("content-type") ?? "",
+      };
+    }
+    throw new CameraError("auth", "camera rejected the credentials");
+  }
+}

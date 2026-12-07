@@ -1,0 +1,57 @@
+import type { CameraLimits } from "../types.js";
+
+// The interface the tracker drives cameras through (ARCHITECTURE.md §2.4).
+// Angles are degrees in the camera's own native frame; zoom is optical
+// magnification (1 = widest). Drivers translate to and from wire units.
+
+/** How far the position a camera reports can be trusted as the real position. */
+export type FeedbackQuality = "true" | "commanded" | "none";
+
+export interface CameraCaps {
+  limits: CameraLimits;
+  feedback: FeedbackQuality;
+  presets: boolean;
+  /** Largest preset number, when presets are supported. */
+  presetMax?: number;
+  /** Measured top speeds in degrees per second, for planning slews. */
+  maxPanSpeed: number;
+  maxTiltSpeed: number;
+  snapshot: boolean;
+}
+
+export interface CameraPose {
+  pan: number;
+  tilt: number;
+  zoom: number;
+  moving: boolean;
+}
+
+export type CameraErrorCode =
+  "timeout" | "auth" | "http" | "network" | "protocol" | "range";
+
+export class CameraError extends Error {
+  constructor(
+    readonly code: CameraErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = "CameraError";
+  }
+}
+
+export interface CameraDriver {
+  caps(): Promise<CameraCaps>;
+  /** Move to an absolute pose; rejects with `range` outside the camera's limits. */
+  moveAbsolute(target: {
+    pan: number;
+    tilt: number;
+    zoom?: number;
+  }): Promise<void>;
+  /** Continuous move; each axis -1..1 (positive = increasing pan / increasing tilt). Zero stops. */
+  moveVelocity(velocity: { pan: number; tilt: number }): Promise<void>;
+  stop(): Promise<void>;
+  gotoPreset(token: string): Promise<void>;
+  pose(): Promise<CameraPose>;
+  snapshot(): Promise<{ contentType: string; data: Buffer }>;
+  close(): void;
+}

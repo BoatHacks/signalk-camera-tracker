@@ -1,0 +1,257 @@
+import {
+  CameraError,
+  type CameraCaps,
+  type CameraDriver,
+  type CameraPose,
+} from "./driver.js";
+import { DigestClient } from "./digest-auth.js";
+import type { CameraConfig, CameraLimits } from "../types.js";
+
+// Dahua native HTTP API (`/cgi-bin/ptz.cgi`). Gives true position feedback and
+// reads its limits from the camera. Measured on a DH-SD3C405DB (2026-12-07).
+
+/**
+ * PositionABS zoom argument (1..128) against the resulting optical
+ * magnification. The argument saturates at 128 = 3.95x even though the camera
+ * lists 5x; the response is mildly non-linear, so a measured table is used.
+ */
+const ZOOM_TABLE: readonly (readonly [arg: number, zoom: number])[] = [
+  [1, 1.0],
+  [10, 1.15],
+  [20, 1.37],
+  [32, 1.67],
+  [48, 2.03],
+  [64, 2.4],
+  [80, 2.77],
+  [96, 3.14],
+  [112, 3.51],
+  [128, 3.95],
+];
+const ZOOM_MIN = ZOOM_TABLE[0]![1];
+const ZOOM_MAX = ZOOM_TABLE[ZOOM_TABLE.length - 1]![1];
+
+export function zoomToArg(zoom: number): number {
+  const z = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
+  for (let i = 1; i < ZOOM_TABLE.length; i++) {
+    const [a0, z0] = ZOOM_TABLE[i - 1]!;
+    const [a1, z1] = ZOOM_TABLE[i]!;
+    if (z <= z1) return Math.round(a0 + ((z - z0) / (z1 - z0)) * (a1 - a0));
+  }
+  return ZOOM_TABLE[ZOOM_TABLE.length - 1]![0];
+}
+
+export function argToZoom(arg: number): number {
+  const a = Math.min(128, Math.max(1, arg));
+  for (let i = 1; i < ZOOM_TABLE.length; i++) {
+    const [a0, z0] = ZOOM_TABLE[i - 1]!;
+    const [a1, z1] = ZOOM_TABLE[i]!;
+    if (a <= a1) return z0 + ((a - a0) / (a1 - a0)) * (z1 - z0);
+  }
+  return ZOOM_MAX;
+}
+
+function parseKv(text: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const line of text.split(/\r?\n/)) {
+    const i = line.indexOf("=");
+    if (i > 0) out.set(line.slice(0, i).trim(), line.slice(i + 1).trim());
+  }
+  return out;
+}
+
+function num(kv: Map<string, string>, key: string): number | undefined {
+  const v = kv.get(key);
+  if (v === undefined || v === "") return undefined;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+type Direction =
+  | "Left"
+  | "Right"
+  | "Up"
+  | "Down"
+  | "LeftUp"
+  | "LeftDown"
+  | "RightUp"
+  | "RightDown";
+
+/** Dahua direction names: Left raises the pan angle, Down raises the tilt angle. */
+function directionFor(pan: number, tilt: number): Direction | undefined {
+  const h = pan > 0.001 ? "Left" : pan < -0.001 ? "Right" : "";
+  const v = tilt > 0.001 ? "Down" : tilt < -0.001 ? "Up" : "";
+  return (h + v || undefined) as Direction | undefined;
+}
+
+const level = (v: number) =>
+  Math.min(8, Math.max(1, Math.round(Math.abs(v) * 8)));
+
+export class DahuaDriver implements CameraDriver {
+  private readonly client: DigestClient;
+  private cached: CameraCaps | undefined;
+  private active: Direction | undefined;
+  private queue: Promise<unknown> = Promise.resolve();
+
+  constructor(
+    private readonly config: CameraConfig,
+    opts: { timeoutMs?: number } = {},
+  ) {
+    const base = /^https?:\/\//.test(config.address)
+      ? config.address
+      : `http://${config.address}`;
+    this.client = new DigestClient(
+      base,
+      config.user,
+      config.password,
+      opts.timeoutMs ?? 4000,
+    );
+  }
+
+  /** One request at a time: digest counters and the camera's own stalls both prefer it. */
+  private enqueue<T>(job: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(job, job);
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  private async ptz(query: string): Promise<string> {
+    return this.enqueue(async () => {
+      const res = await this.client.request(`/cgi-bin/ptz.cgi?${query}`);
+      if (res.status >= 400)
+        throw new CameraError("http", `camera answered HTTP ${res.status}`);
+      return res.body.toString("utf8");
+    });
+  }
+
+  async caps(): Promise<CameraCaps> {
+    if (this.cached) return this.cached;
+    const kv = parseKv(
+      await this.ptz("action=getCurrentProtocolCaps&channel=1"),
+    );
+    const panMin = num(kv, "caps.PtzMotionRange.HorizontalAngle[0]");
+    const panMax = num(kv, "caps.PtzMotionRange.HorizontalAngle[1]");
+    const tiltMin = num(kv, "caps.PtzMotionRange.VerticalAngle[0]");
+    const tiltMax = num(kv, "caps.PtzMotionRange.VerticalAngle[1]");
+    if (
+      panMin === undefined ||
+      panMax === undefined ||
+      tiltMin === undefined ||
+      tiltMax === undefined
+    ) {
+      throw new CameraError(
+        "protocol",
+        "camera did not report its motion range",
+      );
+    }
+    const limits: CameraLimits = {
+      panMin,
+      panMax,
+      tiltMin,
+      tiltMax,
+      zoomMin: ZOOM_MIN,
+      zoomMax: ZOOM_MAX,
+      hfovWide: this.config.hfovWide ?? 60,
+    };
+    this.cached = {
+      limits,
+      feedback: "true",
+      presets: kv.get("caps.Preset") === "true",
+      presetMax: num(kv, "caps.PresetMax") ?? 300,
+      maxPanSpeed: 30,
+      maxTiltSpeed: 20,
+      snapshot: true,
+    };
+    return this.cached;
+  }
+
+  async pose(): Promise<CameraPose> {
+    const kv = parseKv(await this.ptz("action=getStatus&channel=1"));
+    const pan = num(kv, "status.Postion[0]");
+    const tilt = num(kv, "status.Postion[1]");
+    if (pan === undefined || tilt === undefined) {
+      throw new CameraError("protocol", "camera status has no position");
+    }
+    const zoomValue = num(kv, "status.ZoomValue");
+    return {
+      pan,
+      tilt,
+      zoom: zoomValue === undefined ? 1 : zoomValue / 100,
+      moving: (kv.get("status.MoveStatus") ?? "Idle") !== "Idle",
+    };
+  }
+
+  async moveAbsolute(target: {
+    pan: number;
+    tilt: number;
+    zoom?: number;
+  }): Promise<void> {
+    const { limits } = await this.caps();
+    if (!Number.isFinite(target.pan) || !Number.isFinite(target.tilt)) {
+      throw new CameraError("range", "pan and tilt must be numbers");
+    }
+    if (
+      target.pan < limits.panMin ||
+      target.pan > limits.panMax ||
+      target.tilt < limits.tiltMin ||
+      target.tilt > limits.tiltMax
+    ) {
+      throw new CameraError("range", "target is outside the camera's limits");
+    }
+    const zoom = target.zoom ?? (await this.pose()).zoom;
+    const arg3 = zoomToArg(zoom);
+    const pan = Number(target.pan.toFixed(2));
+    const tilt = Number(target.tilt.toFixed(2));
+    this.active = undefined;
+    await this.ptz(
+      `action=start&channel=1&code=PositionABS&arg1=${pan}&arg2=${tilt}&arg3=${arg3}&arg4=0`,
+    );
+  }
+
+  async moveVelocity(velocity: { pan: number; tilt: number }): Promise<void> {
+    const dir = directionFor(velocity.pan, velocity.tilt);
+    if (!dir) {
+      if (this.active) await this.stop();
+      return;
+    }
+    if (this.active && this.active !== dir) await this.stop();
+    const horizontal = level(velocity.pan);
+    const vertical = level(velocity.tilt);
+    const single =
+      dir === "Left" || dir === "Right" || dir === "Up" || dir === "Down";
+    const arg1 = single ? 0 : vertical;
+    const arg2 = dir === "Up" || dir === "Down" ? vertical : horizontal;
+    this.active = dir;
+    await this.ptz(
+      `action=start&channel=1&code=${dir}&arg1=${arg1}&arg2=${arg2}&arg3=0`,
+    );
+  }
+
+  async stop(): Promise<void> {
+    const code = this.active ?? "Up";
+    this.active = undefined;
+    await this.ptz(`action=stop&channel=1&code=${code}&arg1=0&arg2=0&arg3=0`);
+  }
+
+  async gotoPreset(token: string): Promise<void> {
+    if (!/^[1-9]\d{0,3}$/.test(token)) {
+      throw new CameraError("range", "preset must be a positive number");
+    }
+    this.active = undefined;
+    await this.ptz(
+      `action=start&channel=1&code=GotoPreset&arg1=0&arg2=${token}&arg3=0`,
+    );
+  }
+
+  async snapshot(): Promise<{ contentType: string; data: Buffer }> {
+    return this.enqueue(async () => {
+      const res = await this.client.request("/cgi-bin/snapshot.cgi?channel=1");
+      if (res.status >= 400)
+        throw new CameraError("http", `camera answered HTTP ${res.status}`);
+      return { contentType: res.contentType || "image/jpeg", data: res.body };
+    });
+  }
+
+  close(): void {
+    this.cached = undefined;
+  }
+}

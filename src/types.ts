@@ -29,6 +29,8 @@ export interface CameraConfig {
   mounting: Mounting;
   /** Preset token to return to when tracking is released. */
   homePreset?: string;
+  /** Horizontal field of view at the widest zoom, degrees (cameras do not report it). Default 60. */
+  hfovWide?: number;
 }
 
 export interface PluginSettings {
