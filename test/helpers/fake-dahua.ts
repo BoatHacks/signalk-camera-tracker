@@ -12,6 +12,8 @@ export interface FakeDahua {
   requests: string[];
   /** Number of 401 challenges issued. */
   challenges: () => number;
+  /** Change the model the camera identifies itself as. */
+  setModel(name: string): void;
   /** Replace the body served for getStatus. */
   setStatus(text: string): void;
   /** Make the next request answer with this HTTP status (once). */
@@ -45,6 +47,7 @@ export async function startFakeDahua(
     "utf8",
   );
   let failStatus: number | undefined;
+  let model = "DH-SD3C405DB-GNY-A-PV";
   let delayMs = 0;
   const requests: string[] = [];
 
@@ -75,6 +78,7 @@ export async function startFakeDahua(
         return res.end("error");
       }
       if (url.includes("getCurrentProtocolCaps")) return res.end(caps);
+      if (url.includes("getDeviceType")) return res.end(`type=${model}\r\n`);
       if (url.includes("action=getStatus")) return res.end(status);
       if (url.includes("snapshot.cgi")) {
         res.writeHead(200, { "Content-Type": "image/jpeg" });
@@ -94,6 +98,9 @@ export async function startFakeDahua(
     address: `127.0.0.1:${port}`,
     requests,
     challenges: () => challenges,
+    setModel: (name) => {
+      model = name;
+    },
     setStatus: (t) => {
       status = t;
     },

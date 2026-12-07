@@ -291,3 +291,40 @@ describe("commands while a move is in flight", () => {
     expect((await driver.caps()).maxStepDegrees).toBe(30);
   });
 });
+
+describe("siren", () => {
+  const camera = (address: string) =>
+    new DahuaDriver({
+      id: "a",
+      name: "a",
+      backend: "dahua",
+      address,
+      user: "tester",
+      password: "s3cret",
+      mounting: {
+        offsetX: 0,
+        offsetY: 0,
+        panZero: 0,
+        panSign: 1,
+        orientation: "upright",
+      },
+    });
+
+  it("is offered only on a model known to have one", async () => {
+    const fake = await startFakeDahua();
+    expect(await camera(fake.address).hasSiren()).toBe(true);
+    fake.setModel("DH-SD49225XA-HNR");
+    expect(await camera(fake.address).hasSiren()).toBe(false);
+    await fake.close();
+  });
+
+  it("is switched on and off", async () => {
+    const fake = await startFakeDahua();
+    const driver = camera(fake.address);
+    await Promise.all([driver.siren(true), driver.siren(false)]);
+    const call = (io: number) =>
+      `/cgi-bin/coaxialControlIO.cgi?action=control&channel=1&info[0].Type=2&info[0].IO=${io}&info[0].TriggerMode=2`;
+    expect(fake.requests).toEqual([call(1), call(2)]);
+    await fake.close();
+  });
+});

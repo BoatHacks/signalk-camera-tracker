@@ -24,13 +24,26 @@ export function memoryStore(initial: unknown = undefined): SessionStore & {
   return store;
 }
 
+export const OTHER = "urn:mrn:imo:mmsi:244060001";
+
 export function makeManager(
-  over: { resumeTracking?: boolean; store?: SessionStore } = {},
+  over: {
+    resumeTracking?: boolean;
+    store?: SessionStore;
+    /** Extra settings for the camera "mast". */
+    mast?: Record<string, unknown>;
+    settings?: Record<string, unknown>;
+    sirenModel?: boolean;
+    now?: () => number;
+    onProblem?: (cameraId: string, message: string) => void;
+  } = {},
 ) {
   const ship = offsetPosition(OWN, 0, 1000);
+  const alerts: Record<string, unknown> = {};
   const data = fakeData({
     vessels: {
       "urn:mrn:imo:mmsi:111111111": {
+        notifications: { navigation: { closestApproach: alerts } },
         navigation: {
           position: leaf({ latitude: OWN.lat, longitude: OWN.lon }),
           headingTrue: leaf(0),
@@ -54,7 +67,8 @@ export function makeManager(
     homePreset: "3",
   });
   const { settings } = mergeSettings({
-    cameras: [camera("mast"), camera("stern")],
+    cameras: [{ ...camera("mast"), ...over.mast }, camera("stern")],
+    ...over.settings,
     resumeTracking: over.resumeTracking ?? false,
   });
   const drivers = new Map<string, FakeDriver>();
@@ -64,13 +78,30 @@ export function makeManager(
     data,
     createDriver: (c) => {
       const d = new FakeDriver();
+      d.sirenModel = over.sirenModel ?? true;
       drivers.set(c.id, d);
       return d;
     },
     publish: (s) => published.push(s),
-    now: () => NOW,
+    now: over.now ?? (() => NOW),
     autoRun: false,
     ...(over.store && { store: over.store }),
+    ...(over.onProblem && { onProblem: over.onProblem }),
   });
-  return { manager, drivers, published };
+  /** Raise or change a collision alert, in the Collision Alerts shape. */
+  const raise = (
+    id: string,
+    state = "alarm",
+    extra: { tcpa?: number; acknowledged?: boolean } = {},
+  ) => {
+    alerts[id] = leaf({
+      state,
+      data: { targetRef: `vessels.${id}`, tcpa: extra.tcpa ?? 120 },
+      status: { acknowledged: extra.acknowledged ?? false, silenced: false },
+    });
+  };
+  const clear = (id: string) => {
+    alerts[id] = leaf({ state: "normal" });
+  };
+  return { manager, drivers, published, raise, clear };
 }

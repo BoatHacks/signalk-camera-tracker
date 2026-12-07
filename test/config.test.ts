@@ -246,3 +246,41 @@ describe("disabled cameras", () => {
     }
   });
 });
+
+describe("collision alert settings", () => {
+  it("is off until switched on", () => {
+    const { settings } = mergeSettings({
+      cameras: [{ id: "a", backend: "dahua", address: "192.0.2.20" }],
+    });
+    expect(settings).toMatchObject({ alertLevel: "alarm", sirenSeconds: 3 });
+    expect(settings.cameras[0]).toMatchObject({
+      trackAlerts: false,
+      siren: false,
+    });
+  });
+
+  it("reads the level, duration and camera switches", () => {
+    const { settings, warnings } = mergeSettings({
+      alertLevel: "loud",
+      sirenSeconds: 99,
+      cameras: [
+        {
+          id: "a",
+          backend: "dahua",
+          address: "192.0.2.20",
+          trackAlerts: true,
+          siren: true,
+        },
+      ],
+    });
+    expect(settings).toMatchObject({ alertLevel: "alarm", sirenSeconds: 10 });
+    expect(settings.cameras[0]).toMatchObject({
+      trackAlerts: true,
+      siren: true,
+    });
+    expect(warnings).toHaveLength(2);
+    expect(mergeSettings({ alertLevel: "warn" }).settings.alertLevel).toBe(
+      "warn",
+    );
+  });
+});

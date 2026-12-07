@@ -79,3 +79,14 @@ describe("Publisher", () => {
     expect(sent.filter((v) => v.path === path)).toHaveLength(count);
   });
 });
+
+describe("collision alerts", () => {
+  it("says whether one is driving the camera", () => {
+    const { publisher, value } = setup();
+    const path = "sensors.cameraTracker.mast.collisionAlert";
+    publisher.publish(snap({ collisionAlert: true }));
+    expect(value(path)?.value).toBe(true);
+    publisher.publish(snap());
+    expect(value(path)?.value).toBe(false);
+  });
+});

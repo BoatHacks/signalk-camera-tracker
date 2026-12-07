@@ -11,6 +11,7 @@ import {
   jogVector,
   parseLatLon,
   positionTarget,
+  stateText,
   waypointList,
 } from "../../public/lib.js";
 
@@ -151,5 +152,19 @@ describe("console helpers", () => {
     expect(made).toEqual(["a", "b", "c"]);
     expect(list.children.map((c) => c.dataset.key)).toEqual(["b", "c", "a"]);
     expect(nodes.get("a")).toBe(a);
+  });
+});
+
+describe("stateText", () => {
+  it("says when a collision alert drives the camera", () => {
+    expect(stateText({ state: "tracking", collisionAlert: true })).toBe(
+      "COLLISION ALERT: tracking",
+    );
+    expect(stateText({ state: "lost", error: "target stale" })).toBe(
+      "lost: target stale",
+    );
+    expect(stateText({ state: "tracking", attitude: "stale" })).toBe(
+      "tracking (no roll/pitch correction)",
+    );
   });
 });

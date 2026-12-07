@@ -35,6 +35,14 @@ export class FakeDriver implements CameraDriver {
     maxTiltSpeed: 20,
     snapshot: true,
   };
+  sirenModel = false;
+  hasSiren() {
+    return Promise.resolve(this.sirenModel);
+  }
+  siren(on: boolean) {
+    this.commands.push(on ? "siren:on" : "siren:off");
+    return Promise.resolve();
+  }
   /** When true, moveAbsolute leaves the pose unchanged (a camera that does not obey). */
   ignoreMoves = false;
 
