@@ -14,6 +14,10 @@ export class FakeDriver implements CameraDriver {
   /** Fail only the next moveAbsolute. */
   failMove: CameraError | undefined;
   hang: Promise<void> | undefined;
+  /** Keeps moveAbsolute pending after the command was sent (a blocking camera). */
+  moveHang: Promise<void> | undefined;
+  /** Reject the pending moveAbsolute with this once `moveHang` resolves. */
+  moveHangError: CameraError | undefined;
   capsValue: CameraCaps = {
     limits: {
       panMin: 0,
@@ -62,6 +66,10 @@ export class FakeDriver implements CameraDriver {
         zoom: target.zoom ?? this.current.zoom,
         moving: false,
       };
+    }
+    if (this.moveHang) {
+      await this.moveHang;
+      if (this.moveHangError) throw this.moveHangError;
     }
   }
   async moveVelocity() {

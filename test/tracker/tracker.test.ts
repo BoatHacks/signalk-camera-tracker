@@ -364,3 +364,81 @@ describe("scheduling", () => {
     t.dispose();
   });
 });
+
+function gate() {
+  let open: () => void = () => {};
+  const wait = new Promise<void>((r) => {
+    open = r;
+  });
+  return { wait, open };
+}
+const settle = () => new Promise((r) => setImmediate(r));
+
+describe("moves that take a while", () => {
+  it("sends nothing new until the move in flight has finished", async () => {
+    const t = build();
+    const g = gate();
+    driver.moveHang = g.wait;
+    await t.start({ kind: "ais", id: SHIP });
+    await t.tick();
+    const p = offsetPosition(OWN, 200, 1000);
+    shipPos = { latitude: p.lat, longitude: p.lon };
+    advance(1);
+    await t.tick();
+    expect(driver.absolute).toHaveLength(1);
+    expect(t.snapshot().state).toBe("acquiring");
+    driver.moveHang = undefined;
+    g.open();
+    await settle();
+    await t.tick();
+    expect(driver.absolute).toHaveLength(2);
+  });
+
+  it("reports a move that fails later", async () => {
+    const t = build();
+    const g = gate();
+    driver.moveHang = g.wait;
+    driver.moveHangError = new CameraError("timeout", "camera did not answer");
+    await t.start({ kind: "ais", id: SHIP });
+    await t.tick();
+    g.open();
+    await settle();
+    driver.moveHang = undefined;
+    driver.moveHangError = undefined;
+    await t.tick();
+    expect(t.snapshot().state).toBe("error");
+    expect(t.snapshot().error).toMatch(/camera/);
+    await t.tick();
+    expect(t.snapshot().state).toBe("acquiring");
+  });
+
+  it("does not move the camera if stopped while a step was under way", async () => {
+    const t = build();
+    const g = gate();
+    driver.hang = g.wait;
+    await t.start({ kind: "ais", id: SHIP });
+    const tick = t.tick();
+    await t.stop();
+    driver.hang = undefined;
+    g.open();
+    await tick;
+    expect(driver.absolute).toHaveLength(0);
+    expect(t.snapshot().state).toBe("idle");
+  });
+
+  it("splits a large slew into steps and reports tracking only at the end", async () => {
+    driver.capsValue = { ...driver.capsValue, maxStepDegrees: 30 };
+    const t = build();
+    await t.start({ kind: "ais", id: SHIP });
+    const states: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      await t.tick();
+      states.push(t.snapshot().state);
+    }
+    expect(driver.absolute.map((a) => Math.round(a.pan))).toEqual([
+      30, 60, 90, 100,
+    ]);
+    expect(states.slice(0, 4).every((s) => s === "acquiring")).toBe(true);
+    expect(states[4]).toBe("tracking");
+  });
+});

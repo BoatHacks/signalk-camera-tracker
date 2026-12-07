@@ -102,14 +102,13 @@ All angles at the interface are degrees in the camera's own native frame (pan 0-
 - **OnvifDriver.** Own minimal SOAP client (WS-Security UsernameToken digest, using the camera's own clock for the `Created` time, because cameras can be unsynchronised). Maps ONVIF's −1…1 spaces to native angles from the camera's reported ranges. Declares `feedback: 'commanded'` when it detects that `GetStatus` echoes the command (observed on the Dahua), and uses short request timeouts with a circuit breaker because the SOAP server stalls under polling during motion.
   - **ASSUMPTION:** an own small client beats the `onvif` npm package here, because we need per-request timeouts and control of polling. Revisit if other cameras need many ONVIF corner cases.
 - **DahuaDriver.** HTTP digest to `/cgi-bin/ptz.cgi` (`PositionABS`, `start|stop` with `Left|Right|Up|Down|LeftUp|…`, `GotoPreset`, `getStatus`) and `configManager.cgi` for reads. Declares `feedback: 'true'`. Native units are already degrees.
-- Both drivers serialise calls per camera (one in flight, latest-wins for position commands), never queue stale moves, and always `stop()` on error paths.
+- Motion commands go to a camera one at a time; `stop()` goes ahead of them and drops any still queued; status and snapshot requests never wait for a move.
 
 ### 2.5 Tracker and session manager
 
 One `Tracker` per camera runs the state machine of SPEC §3: `idle → acquiring → tracking ↔ out-of-range → lost → (home) idle`, plus `error`.
 
-- A timer at `tickRate` (default 4 Hz) computes the aim and sends it. Control style is pluggable: **absolute** (default, a `moveAbsolute` per tick, rate-limited and with a dead-band so the camera isn't re-commanded for tiny changes) and **velocity** (corrects with `moveVelocity` using driver feedback).
-  - **ASSUMPTION / open:** which style is the default depends on measuring the Dahua's command latency, including the unexplained ~2 s start delay on large absolute jumps (SPEC §13). Until measured, absolute with a dead-band, slewing large jumps with `moveAbsolute` at a capped speed.
+- A timer at `tickRate` (default 4 Hz) computes the aim and, when it has moved beyond a dead-band, sends a `moveAbsolute`. The tick does not wait for the move to finish and sends nothing new until it has. Slews longer than the driver's `maxStepDegrees` are sent in steps. Velocity control is in the driver interface but unused (SPEC §12).
 - Handles dead zone, unreachable tilt, stale pose, lost target and the lost-to-home timeout, and publishes state changes.
 - Calibration helper: given a camera pointed at a known mark (lat/lon), solves `panZeroOffset` (and optionally the mast offset) from the current pan reading and own pose.
 

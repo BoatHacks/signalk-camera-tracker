@@ -237,3 +237,57 @@ describe("errors and snapshot", () => {
     d.close();
   });
 });
+
+describe("commands while a move is in flight", () => {
+  const sent = (code: string) =>
+    fake.requests.filter((r) => r.includes(`code=${code}`)).length;
+  const waitFor = async (what: () => boolean) => {
+    for (let i = 0; i < 200 && !what(); i++)
+      await new Promise((r) => setTimeout(r, 5));
+    expect(what()).toBe(true);
+  };
+
+  it("answers status queries without waiting for the move", async () => {
+    await driver.caps();
+    fake.delayNext(300);
+    let done = false;
+    const move = driver
+      .moveAbsolute({ pan: 10, tilt: 10, zoom: 1 })
+      .then(() => (done = true));
+    await waitFor(() => sent("PositionABS") === 1);
+    await driver.pose();
+    expect(done).toBe(false);
+    await move;
+  });
+
+  it("sends stop at once and drops moves still queued", async () => {
+    await driver.caps();
+    fake.delayNext(300);
+    const first = driver.moveAbsolute({ pan: 10, tilt: 10, zoom: 1 });
+    await waitFor(() => sent("PositionABS") === 1);
+    const second = driver.moveAbsolute({ pan: 20, tilt: 10, zoom: 1 });
+    let done = false;
+    void first.then(() => (done = true));
+    await driver.stop();
+    expect(done).toBe(false);
+    await Promise.all([first, second]);
+    expect(sent("PositionABS")).toBe(1);
+  });
+
+  it("allows a move to take longer than a query", async () => {
+    const d = new DahuaDriver(config(), {
+      timeoutMs: 100,
+      moveTimeoutMs: 2000,
+    });
+    await d.caps();
+    fake.delayNext(300);
+    await expect(
+      d.moveAbsolute({ pan: 10, tilt: 10, zoom: 1 }),
+    ).resolves.toBeUndefined();
+    d.close();
+  });
+
+  it("asks for large slews to be split into steps", async () => {
+    expect((await driver.caps()).maxStepDegrees).toBe(30);
+  });
+});

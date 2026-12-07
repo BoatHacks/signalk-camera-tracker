@@ -16,6 +16,11 @@ export interface CameraCaps {
   /** Measured top speeds in degrees per second, for planning slews. */
   maxPanSpeed: number;
   maxTiltSpeed: number;
+  /**
+   * Longest absolute move to command at once, for cameras that cannot abort one
+   * in flight. Absent = no limit.
+   */
+  maxStepDegrees?: number;
   snapshot: boolean;
 }
 
@@ -41,7 +46,10 @@ export class CameraError extends Error {
 
 export interface CameraDriver {
   caps(): Promise<CameraCaps>;
-  /** Move to an absolute pose; rejects with `range` outside the camera's limits. */
+  /**
+   * Move to an absolute pose; rejects with `range` outside the camera's limits.
+   * May resolve only when the move has finished; `pose` and `stop` stay usable.
+   */
   moveAbsolute(target: {
     pan: number;
     tilt: number;

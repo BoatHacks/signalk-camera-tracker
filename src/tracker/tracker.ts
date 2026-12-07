@@ -64,7 +64,14 @@ interface Command {
   at: number;
   /** Estimated time the move takes, for cameras without true feedback. */
   slewMs: number;
+  /** One step of a longer slew: more commands follow. */
+  partial: boolean;
 }
+
+const nextTurn = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+const limitStep = (from: number, to: number, max: number) =>
+  from + Math.min(max, Math.max(-max, to - from));
 
 export class Tracker {
   private state: SessionState = "idle";
@@ -80,6 +87,11 @@ export class Tracker {
   private timer: NodeJS.Timeout | undefined;
   private watchdog: NodeJS.Timeout | undefined;
   private lastEmitted = "";
+  /** Bumped by start/stop and the watchdog: an older control step must not act. */
+  private generation = 0;
+  /** The move the camera is still carrying out. */
+  private inFlight: Promise<void> | undefined;
+  private moveError: unknown;
   private readonly now: () => number;
 
   constructor(private readonly deps: TrackerDeps) {
@@ -100,6 +112,7 @@ export class Tracker {
   }
 
   async start(ref: TargetRef): Promise<void> {
+    this.abandon();
     this.ref = ref;
     this.target = undefined;
     this.aim = undefined;
@@ -135,7 +148,13 @@ export class Tracker {
     void this.safeStop();
   }
 
+  private abandon(): void {
+    this.generation += 1;
+    this.moveError = undefined;
+  }
+
   private release(): void {
+    this.abandon();
     this.ref = undefined;
     this.target = undefined;
     this.aim = undefined;
@@ -162,6 +181,7 @@ export class Tracker {
   private async checkWatchdog(): Promise<void> {
     if (!this.ticking || Date.now() - this.tickStartedAt <= WATCHDOG_MS) return;
     this.ticking = false;
+    this.abandon();
     this.lastCommand = undefined;
     this.state = "error";
     this.error = "control loop stalled";
@@ -192,10 +212,11 @@ export class Tracker {
     if (!this.ref || this.state === "idle" || this.ticking) return;
     this.ticking = true;
     this.tickStartedAt = Date.now();
+    const generation = this.generation;
     try {
       await this.step(this.ref);
     } catch (e) {
-      this.fail(e);
+      if (generation === this.generation) this.fail(e);
     } finally {
       this.ticking = false;
     }
@@ -279,7 +300,10 @@ export class Tracker {
       return;
     }
 
+    const generation = this.generation;
     const caps = await driver.caps();
+    if (generation !== this.generation) return;
+    this.throwMoveError();
     const aim = computeAim({
       own: pose.pose,
       target: target.target,
@@ -289,19 +313,21 @@ export class Tracker {
       settings,
     });
     this.aim = aim;
-    const reachable = aim.reachable;
 
     // Read the camera back when it gives true feedback and we have commanded it.
     let cameraPose: CameraPose | undefined;
     if (caps.feedback === "true" && this.lastCommand) {
       cameraPose = await driver.pose();
+      if (generation !== this.generation) return;
       this.poseSnapshot = cameraPose;
     }
 
+    const busy = this.inFlight !== undefined;
     const last = this.lastCommand;
     const band = this.deadBand(caps, last?.zoom ?? aim.zoom);
     const moved =
       !last ||
+      last.partial ||
       angularDistance(aim.pan, last.pan) > band ||
       Math.abs(aim.tilt - last.tilt) > band ||
       Math.abs(aim.zoom - last.zoom) / last.zoom > ZOOM_DEADBAND;
@@ -315,47 +341,81 @@ export class Tracker {
         Math.abs(cameraPose.tilt - last.tilt) > band * ARRIVAL_DEADBAND_FACTOR);
 
     let commanded = false;
-    if (moved || ignored) {
+    if (!busy && (moved || ignored)) {
       const from = cameraPose ?? (await driver.pose().catch(() => undefined));
-      await driver.moveAbsolute({
-        pan: aim.pan,
-        tilt: aim.tilt,
-        zoom: aim.zoom,
-      });
-      const dPan = from ? angularDistance(from.pan, aim.pan) : 180;
-      const dTilt = from ? Math.abs(from.tilt - aim.tilt) : 90;
+      if (generation !== this.generation) return;
+      const max = caps.maxStepDegrees;
+      const pan =
+        from && max !== undefined ? limitStep(from.pan, aim.pan, max) : aim.pan;
+      const tilt =
+        from && max !== undefined
+          ? limitStep(from.tilt, aim.tilt, max)
+          : aim.tilt;
+      const dPan = from ? Math.abs(from.pan - pan) : 180;
+      const dTilt = from ? Math.abs(from.tilt - tilt) : 90;
       this.lastCommand = {
-        pan: aim.pan,
-        tilt: aim.tilt,
+        pan,
+        tilt,
         zoom: aim.zoom,
         at: now,
         slewMs:
           Math.max(dPan / caps.maxPanSpeed, dTilt / caps.maxTiltSpeed) * 1000 +
           SLEW_MARGIN_MS,
+        partial: pan !== aim.pan || tilt !== aim.tilt,
       };
       commanded = true;
+      await this.send({ pan, tilt, zoom: aim.zoom });
+      if (generation !== this.generation) return;
     }
 
     // Arrival decides acquiring -> tracking.
-    const cmd = this.lastCommand!;
-    let arrived: boolean;
-    if (commanded) {
-      arrived = false;
-    } else if (cameraPose) {
-      arrived =
-        angularDistance(cameraPose.pan, cmd.pan) <=
-          band * ARRIVAL_DEADBAND_FACTOR &&
-        Math.abs(cameraPose.tilt - cmd.tilt) <= band * ARRIVAL_DEADBAND_FACTOR;
-    } else {
-      arrived = now - cmd.at >= cmd.slewMs;
+    const cmd = this.lastCommand;
+    let arrived = false;
+    if (cmd && !commanded && !cmd.partial && this.inFlight === undefined) {
+      arrived = cameraPose
+        ? angularDistance(cameraPose.pan, cmd.pan) <=
+            band * ARRIVAL_DEADBAND_FACTOR &&
+          Math.abs(cameraPose.tilt - cmd.tilt) <= band * ARRIVAL_DEADBAND_FACTOR
+        : now - cmd.at >= cmd.slewMs;
     }
 
     const previous = this.state;
-    if (!reachable) this.state = "out-of-range";
+    if (!aim.reachable) this.state = "out-of-range";
     else if (previous === "tracking" || arrived) this.state = "tracking";
     else this.state = "acquiring";
     this.error = undefined;
     if (commanded || this.state !== previous) this.emit();
+  }
+
+  /**
+   * Start a move without waiting for it to finish: some cameras answer only when
+   * they have arrived. Failures that are immediate throw here, later ones are
+   * reported by the next control step.
+   */
+  private async send(target: {
+    pan: number;
+    tilt: number;
+    zoom: number;
+  }): Promise<void> {
+    const generation = this.generation;
+    const done: Promise<void> = this.deps.driver
+      .moveAbsolute(target)
+      .catch((e: unknown) => {
+        if (generation === this.generation) this.moveError = e;
+      })
+      .finally(() => {
+        if (this.inFlight === done) this.inFlight = undefined;
+      });
+    this.inFlight = done;
+    await Promise.race([done, nextTurn()]);
+    this.throwMoveError();
+  }
+
+  private throwMoveError(): void {
+    const e = this.moveError;
+    if (e === undefined) return;
+    this.moveError = undefined;
+    throw e instanceof Error ? e : new Error("camera move failed");
   }
 
   private emit(): void {

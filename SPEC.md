@@ -153,6 +153,7 @@ The dead-band and zoom fill fraction are the least certain and should be tuned a
 - **Two camera backends in the MVP.** ONVIF is the generic interface and works for any ONVIF PTZ camera (verified on the reference camera), but on the Dahua it gave no real position feedback and stalled during moves. A Dahua native backend gives true feedback. Both implement one internal camera-driver interface (move, stop, goto preset, read pose, report capabilities and feedback quality).
 - **Pan mapping for the reference camera** (ONVIF x = 1 − 2·pan/355, tilt y = 1 − 2·(tilt+15)/105) is camera specific and must be read from the camera's ONVIF position spaces and limits, not hardcoded.
 - **Target selection through fused targets**: reading `targets.*` and `sameAs` avoids tracking the same boat twice and lets radar/MARPA targets without AIS be tracked.
+- **Absolute moves, not velocity control, drive tracking.** On the reference Dahua an absolute move blocks until it is done and cannot be aborted (continuous moves can), but tracking steps are small and finish within a second and need no velocity controller. Large slews are split into 30° steps so a stop takes effect within about 2 s. Measurements: `docs/plans/m6-control-measurements.md`.
 - **Several cameras, one target each** for the MVP: keeps the control loop simple.
 
 ## 13. Open Questions
@@ -161,7 +162,7 @@ The dead-band and zoom fill fraction are the least certain and should be tuned a
 - Aiming precision from 15 m: the horizon dip is about 0.11° and a target 1 km away is about 0.86° below horizontal, 5 km about 0.17°. Tilt resolution and boat roll/pitch therefore matter, and the 0.7-1 Hz attitude rate (above) limits how well pitch and roll can be corrected on a mast that swings with them.
 - Whether Freeboard-SK draws `overlays.data`/`overlays.image` layers (overlay support is unconfirmed).
 - Whether heading and attitude are good enough for long zoom. Typical boat sensors update at about 0.3 to 1 Hz, which is slow for tracking at high zoom, so the plugin must interpolate and/or use rate of turn.
-- Control loop style on the Dahua: absolute move every tick vs. velocity control with feedback. Native API measurements (2026-12-06): a status call takes about 160 ms; a 4 Hz stream of 1.5° absolute steps and a 2 Hz stream of 15° diagonal steps were followed with no measurable lag, but a single 30° absolute jump showed no motion for about 2.2 s in 5 of 5 runs. These disagree if the status shows true position, so either the camera ramps up on large jumps or its status lags real motion. To be resolved by an independent measurement (M6) before the default style is fixed.
+- Whether stepped absolute moves look smooth enough at high zoom on a moving mast, or velocity control is needed (§12). Needs real video at sea.
 - Radar/MARPA targets: the fused-target path is untested with real `targets.*` data.
 - Coexistence with other PTZ plugins such as `signalk-onvif-camera` (same camera driven by both) needs a rule.
 - Repository hosting (local git repo for now; GitHub/BoatHacks later).

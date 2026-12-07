@@ -8,7 +8,12 @@ import { DigestClient } from "./digest-auth.js";
 import type { CameraConfig, CameraLimits } from "../types.js";
 
 // Dahua native HTTP API (`/cgi-bin/ptz.cgi`). Gives true position feedback and
-// reads its limits from the camera. Measured on a DH-SD3C405DB (2026-12-07).
+// reads its limits from the camera. Measured on a DH-SD3C405DB (2026-12-07):
+// motion commands block until the move is done and queue behind each other in
+// the camera, while status queries are answered at any time.
+
+/** Longest slew per command, so that a stop takes effect within about 2 s. */
+const MAX_STEP_DEGREES = 30;
 
 /**
  * PositionABS zoom argument (1..128) against the resulting optical
@@ -88,39 +93,42 @@ const level = (v: number) =>
 
 export class DahuaDriver implements CameraDriver {
   private readonly client: DigestClient;
+  /** Motion commands: they take as long as the move, so need a longer timeout. */
+  private readonly motion: DigestClient;
   private cached: CameraCaps | undefined;
   private active: Direction | undefined;
   private queue: Promise<unknown> = Promise.resolve();
+  /** Bumped by stop(): queued moves from before it are dropped. */
+  private generation = 0;
 
   constructor(
     private readonly config: CameraConfig,
-    opts: { timeoutMs?: number } = {},
+    opts: { timeoutMs?: number; moveTimeoutMs?: number } = {},
   ) {
     const base = /^https?:\/\//.test(config.address)
       ? config.address
       : `http://${config.address}`;
-    this.client = new DigestClient(
-      base,
-      config.user,
-      config.password,
-      opts.timeoutMs ?? 4000,
-    );
+    const client = (timeoutMs: number) =>
+      new DigestClient(base, config.user, config.password, timeoutMs);
+    this.client = client(opts.timeoutMs ?? 4000);
+    this.motion = client(opts.moveTimeoutMs ?? 30_000);
   }
 
-  /** One request at a time: digest counters and the camera's own stalls both prefer it. */
-  private enqueue<T>(job: () => Promise<T>): Promise<T> {
+  private async ptz(query: string, client = this.client): Promise<string> {
+    const res = await client.request(`/cgi-bin/ptz.cgi?${query}`);
+    if (res.status >= 400)
+      throw new CameraError("http", `camera answered HTTP ${res.status}`);
+    return res.body.toString("utf8");
+  }
+
+  /** Motion commands go one at a time, and are dropped if stop() came first. */
+  private move(query: string, generation = this.generation): Promise<void> {
+    const job = async () => {
+      if (generation === this.generation) await this.ptz(query, this.motion);
+    };
     const run = this.queue.then(job, job);
     this.queue = run.catch(() => undefined);
     return run;
-  }
-
-  private async ptz(query: string): Promise<string> {
-    return this.enqueue(async () => {
-      const res = await this.client.request(`/cgi-bin/ptz.cgi?${query}`);
-      if (res.status >= 400)
-        throw new CameraError("http", `camera answered HTTP ${res.status}`);
-      return res.body.toString("utf8");
-    });
   }
 
   async caps(): Promise<CameraCaps> {
@@ -159,6 +167,7 @@ export class DahuaDriver implements CameraDriver {
       presetMax: num(kv, "caps.PresetMax") ?? 300,
       maxPanSpeed: 30,
       maxTiltSpeed: 20,
+      maxStepDegrees: MAX_STEP_DEGREES,
       snapshot: true,
     };
     return this.cached;
@@ -185,6 +194,8 @@ export class DahuaDriver implements CameraDriver {
     tilt: number;
     zoom?: number;
   }): Promise<void> {
+    // Taken before any await, so a stop() that follows this call cancels it.
+    const generation = this.generation;
     const { limits } = await this.caps();
     if (!Number.isFinite(target.pan) || !Number.isFinite(target.tilt)) {
       throw new CameraError("range", "pan and tilt must be numbers");
@@ -202,8 +213,9 @@ export class DahuaDriver implements CameraDriver {
     const pan = Number(target.pan.toFixed(2));
     const tilt = Number(target.tilt.toFixed(2));
     this.active = undefined;
-    await this.ptz(
+    await this.move(
       `action=start&channel=1&code=PositionABS&arg1=${pan}&arg2=${tilt}&arg3=${arg3}&arg4=0`,
+      generation,
     );
   }
 
@@ -221,7 +233,7 @@ export class DahuaDriver implements CameraDriver {
     const arg1 = single ? 0 : vertical;
     const arg2 = dir === "Up" || dir === "Down" ? vertical : horizontal;
     this.active = dir;
-    await this.ptz(
+    await this.move(
       `action=start&channel=1&code=${dir}&arg1=${arg1}&arg2=${arg2}&arg3=0`,
     );
   }
@@ -229,7 +241,11 @@ export class DahuaDriver implements CameraDriver {
   async stop(): Promise<void> {
     const code = this.active ?? "Up";
     this.active = undefined;
-    await this.ptz(`action=stop&channel=1&code=${code}&arg1=0&arg2=0&arg3=0`);
+    this.generation += 1;
+    await this.ptz(
+      `action=stop&channel=1&code=${code}&arg1=0&arg2=0&arg3=0`,
+      this.motion,
+    );
   }
 
   async gotoPreset(token: string): Promise<void> {
@@ -237,18 +253,16 @@ export class DahuaDriver implements CameraDriver {
       throw new CameraError("range", "preset must be a positive number");
     }
     this.active = undefined;
-    await this.ptz(
+    await this.move(
       `action=start&channel=1&code=GotoPreset&arg1=0&arg2=${token}&arg3=0`,
     );
   }
 
   async snapshot(): Promise<{ contentType: string; data: Buffer }> {
-    return this.enqueue(async () => {
-      const res = await this.client.request("/cgi-bin/snapshot.cgi?channel=1");
-      if (res.status >= 400)
-        throw new CameraError("http", `camera answered HTTP ${res.status}`);
-      return { contentType: res.contentType || "image/jpeg", data: res.body };
-    });
+    const res = await this.client.request("/cgi-bin/snapshot.cgi?channel=1");
+    if (res.status >= 400)
+      throw new CameraError("http", `camera answered HTTP ${res.status}`);
+    return { contentType: res.contentType || "image/jpeg", data: res.body };
   }
 
   close(): void {
