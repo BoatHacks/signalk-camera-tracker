@@ -11,16 +11,16 @@ All `/cgi-bin` calls use HTTP digest auth. No credentials or addresses belong in
 ### The reported zoom is not the magnification
 
 | `PositionABS` arg3 | `status.ZoomValue` | Measured magnification |
-|---|---|---|
-| 1 | 1.00x | 1.00x |
-| 16 | 1.30x | 1.15x |
-| 32 | 1.67x | 1.36x |
-| 48 | 2.03x | 1.59x |
-| 64 | 2.40x | 1.85x |
-| 80 | 2.77x | 2.09x |
-| 96 | 3.14x | 2.35x |
-| 112 | 3.51x | 2.60x |
-| 128 | 3.95x | 2.90x |
+| ------------------ | ------------------ | ---------------------- |
+| 1                  | 1.00x              | 1.00x                  |
+| 16                 | 1.30x              | 1.15x                  |
+| 32                 | 1.67x              | 1.36x                  |
+| 48                 | 2.03x              | 1.59x                  |
+| 64                 | 2.40x              | 1.85x                  |
+| 80                 | 2.77x              | 2.09x                  |
+| 96                 | 3.14x              | 2.35x                  |
+| 112                | 3.51x              | 2.60x                  |
+| 128                | 3.95x              | 2.90x                  |
 
 - Roughly `measured = 1 + 0.65 * (reported - 1)`; interpolating the table is better.
 - Continuous `ZoomTele` and `arg3 > 128` stop at the same point. Raising
@@ -34,11 +34,11 @@ All `/cgi-bin` calls use HTTP digest auth. No credentials or addresses belong in
 
 The same reported angle points differently depending on the side it was approached from:
 
-| Axis | Difference | At |
-|---|---|---|
-| Tilt | 1.4 degrees | 1x |
+| Axis | Difference  | At        |
+| ---- | ----------- | --------- |
+| Tilt | 1.4 degrees | 1x        |
 | Tilt | 2.0 degrees | full zoom |
-| Pan | 0.3 degrees | full zoom |
+| Pan  | 0.3 degrees | full zoom |
 
 Measured at one pose (pan 53.75, tilt 43). Finishing every move from the same direction
 should remove most of it; that has not been verified, nor how much overshoot is needed.
@@ -71,12 +71,12 @@ date and time.
 
 ## Video
 
-| Stream | Format | Measured |
-|---|---|---|
-| `rtsp://.../cam/realmonitor?channel=1&subtype=0` | 2560x1440 H.265, 25 fps, G.711A | 1.9 Mbit/s |
-| `subtype=1` | 704x576 H.265, 25 fps, G.711A | 0.5 Mbit/s |
-| `/cgi-bin/mjpg/video.cgi?channel=1&subtype=1` | MJPEG | about 10 fps, 1.6 Mbit/s |
-| `/cgi-bin/snapshot.cgi?channel=1` | JPEG, 2560x1440 | |
+| Stream                                           | Format                          | Measured                 |
+| ------------------------------------------------ | ------------------------------- | ------------------------ |
+| `rtsp://.../cam/realmonitor?channel=1&subtype=0` | 2560x1440 H.265, 25 fps, G.711A | 1.9 Mbit/s               |
+| `subtype=1`                                      | 704x576 H.265, 25 fps, G.711A   | 0.5 Mbit/s               |
+| `/cgi-bin/mjpg/video.cgi?channel=1&subtype=1`    | MJPEG                           | about 10 fps, 1.6 Mbit/s |
+| `/cgi-bin/snapshot.cgi?channel=1`                | JPEG, 2560x1440                 |                          |
 
 MJPEG is the simplest thing for a browser. The sub stream can be set to H.264.
 
@@ -124,11 +124,11 @@ automatically under way.
 
 ## Settings changed from how the camera was found
 
-| Setting | Was | Now |
-|---|---|---|
+| Setting                                | Was      | Now            |
+| -------------------------------------- | -------- | -------------- |
 | `LightingScheme[0][0..2].LightingMode` | `AIMode` | `InfraredMode` |
-| `MotionDetect[0].Enable` | `true` | `false` |
-| `AudioOutputVolume[0]` | 80 | 10 |
+| `MotionDetect[0].Enable`               | `true`   | `false`        |
+| `AudioOutputVolume[0]`                 | 80       | 10             |
 
 Overlay tests also left hidden, blank text slots and `ShapType` / `FontColorType` entries
 in `VideoWidget`.
