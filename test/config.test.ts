@@ -1,0 +1,155 @@
+import { describe, expect, it } from "vitest";
+import { SCHEMA_DEFAULTS, buildSchema, mergeSettings } from "../src/config.js";
+
+describe("mergeSettings", () => {
+  it("returns the SPEC §9 defaults for empty or missing input", () => {
+    for (const raw of [undefined, null, {}, "junk", 42]) {
+      const { settings, warnings } = mergeSettings(raw);
+      expect(settings).toEqual(SCHEMA_DEFAULTS);
+      expect(warnings).toEqual([]);
+    }
+    expect(SCHEMA_DEFAULTS).toMatchObject({
+      cameras: [],
+      tickRateHz: 4,
+      aisStaleSeconds: 600,
+      fusedStaleSeconds: 10,
+      lostToHomeSeconds: 60,
+      deadBandFovFraction: 0.1,
+      deadBandMinDegrees: 0.3,
+      defaultTargetSizeMetres: 10,
+      zoomFillFraction: 0.3,
+      maxSlewSpeedFraction: 0.6,
+      headingStaleSeconds: 5,
+      attitudeStaleSeconds: 3,
+      resumeTracking: false,
+    });
+  });
+
+  it("keeps valid overrides", () => {
+    const { settings } = mergeSettings({ tickRateHz: 2, resumeTracking: true });
+    expect(settings.tickRateHz).toBe(2);
+    expect(settings.resumeTracking).toBe(true);
+    expect(settings.lostToHomeSeconds).toBe(60);
+  });
+
+  it("clamps out-of-range numbers and warns", () => {
+    const { settings, warnings } = mergeSettings({
+      tickRateHz: 500,
+      zoomFillFraction: -1,
+      maxSlewSpeedFraction: 7,
+    });
+    expect(settings.tickRateHz).toBe(10);
+    expect(settings.zoomFillFraction).toBe(0.05);
+    expect(settings.maxSlewSpeedFraction).toBe(1);
+    expect(warnings).toHaveLength(3);
+  });
+
+  it("falls back to the default for non-numeric values and warns", () => {
+    const { settings, warnings } = mergeSettings({
+      tickRateHz: "fast",
+      aisStaleSeconds: NaN,
+    });
+    expect(settings.tickRateHz).toBe(4);
+    expect(settings.aisStaleSeconds).toBe(600);
+    expect(warnings).toHaveLength(2);
+  });
+
+  it("does not mutate its input or share state with the defaults", () => {
+    const raw = { cameras: [], tickRateHz: 3 };
+    const before = JSON.stringify(raw);
+    const a = mergeSettings(raw).settings;
+    expect(JSON.stringify(raw)).toBe(before);
+    a.cameras.push({} as never);
+    expect(SCHEMA_DEFAULTS.cameras).toEqual([]);
+    expect(mergeSettings({}).settings.cameras).toEqual([]);
+  });
+});
+
+describe("mergeSettings cameras", () => {
+  const valid = {
+    id: "mast",
+    name: "Mast camera",
+    backend: "dahua",
+    address: "192.0.2.20",
+    user: "ptz",
+    password: "secret",
+  };
+
+  it("fills mounting defaults for a minimal camera", () => {
+    const { settings, warnings } = mergeSettings({ cameras: [valid] });
+    expect(warnings).toEqual([]);
+    expect(settings.cameras).toHaveLength(1);
+    expect(settings.cameras[0]).toMatchObject({
+      id: "mast",
+      backend: "dahua",
+      mounting: {
+        offsetX: 0,
+        offsetY: 0,
+        panZero: 0,
+        panSign: 1,
+        orientation: "upright",
+      },
+    });
+    expect(settings.cameras[0]?.mounting.height).toBeUndefined();
+  });
+
+  it("keeps an explicit mounting height and orientation", () => {
+    const { settings } = mergeSettings({
+      cameras: [
+        {
+          ...valid,
+          mounting: { height: 14.2, orientation: "inverted", panSign: -1 },
+        },
+      ],
+    });
+    expect(settings.cameras[0]?.mounting).toMatchObject({
+      height: 14.2,
+      orientation: "inverted",
+      panSign: -1,
+    });
+  });
+
+  it("drops invalid cameras with a warning", () => {
+    const { settings, warnings } = mergeSettings({
+      cameras: [
+        valid,
+        { ...valid, id: "" },
+        { ...valid, id: "x", backend: "hikvision" },
+        { ...valid, id: "y", address: "" },
+        "junk",
+      ],
+    });
+    expect(settings.cameras.map((c) => c.id)).toEqual(["mast"]);
+    expect(warnings).toHaveLength(4);
+  });
+
+  it("drops duplicate camera ids, keeping the first", () => {
+    const { settings, warnings } = mergeSettings({
+      cameras: [valid, { ...valid, name: "Second" }],
+    });
+    expect(settings.cameras).toHaveLength(1);
+    expect(settings.cameras[0]?.name).toBe("Mast camera");
+    expect(warnings).toHaveLength(1);
+  });
+
+  it("does not put the password into warnings", () => {
+    const { warnings } = mergeSettings({
+      cameras: [{ ...valid, id: "", password: "hunter2" }],
+    });
+    expect(warnings.join(" ")).not.toContain("hunter2");
+  });
+});
+
+describe("buildSchema", () => {
+  it("is an object schema whose defaults match SCHEMA_DEFAULTS", () => {
+    const schema = buildSchema();
+    expect(schema.type).toBe("object");
+    expect(schema.properties.tickRateHz.default).toBe(
+      SCHEMA_DEFAULTS.tickRateHz,
+    );
+    expect(schema.properties.cameras.type).toBe("array");
+    expect(schema.properties.cameras.items.required).toEqual(
+      expect.arrayContaining(["id", "backend", "address"]),
+    );
+  });
+});

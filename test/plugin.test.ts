@@ -1,0 +1,73 @@
+import { describe, expect, it, vi } from "vitest";
+import plugin from "../src/index.js";
+
+function fakeApp() {
+  return {
+    debug: vi.fn(),
+    error: vi.fn(),
+    setPluginStatus: vi.fn(),
+    setPluginError: vi.fn(),
+  };
+}
+
+describe("plugin entry", () => {
+  it("has the Signal K plugin shape", () => {
+    const p = plugin(fakeApp());
+    expect(p.id).toBe("signalk-camera-tracker");
+    expect(typeof p.name).toBe("string");
+    expect(typeof p.start).toBe("function");
+    expect(typeof p.stop).toBe("function");
+    expect(typeof p.schema).toBe("function");
+    const schema: unknown = (p.schema as () => object)();
+    expect(schema).toMatchObject({ type: "object" });
+  });
+
+  it("starts with default settings and reports status", () => {
+    const app = fakeApp();
+    const p = plugin(app);
+    p.start({}, () => {});
+    expect(app.setPluginStatus).toHaveBeenCalled();
+    expect(app.setPluginError).not.toHaveBeenCalled();
+  });
+
+  it("reports how many cameras are configured", () => {
+    const app = fakeApp();
+    const p = plugin(app);
+    p.start(
+      {
+        cameras: [
+          {
+            id: "a",
+            name: "A",
+            backend: "onvif",
+            address: "10.0.0.5",
+            user: "u",
+            password: "p",
+          },
+        ],
+      },
+      () => {},
+    );
+    expect(String(app.setPluginStatus.mock.calls[0]?.[0])).toMatch(/1 camera/);
+  });
+
+  it("logs config warnings without exposing passwords", () => {
+    const app = fakeApp();
+    const p = plugin(app);
+    p.start({ cameras: [{ id: "", password: "hunter2" }] }, () => {});
+    expect(app.debug).toHaveBeenCalled();
+    const logged = JSON.stringify([
+      ...app.debug.mock.calls,
+      ...app.error.mock.calls,
+    ]);
+    expect(logged).not.toContain("hunter2");
+  });
+
+  it("stops cleanly, also when never started", () => {
+    const app = fakeApp();
+    const p = plugin(app);
+    expect(() => p.stop()).not.toThrow();
+    p.start({}, () => {});
+    expect(() => p.stop()).not.toThrow();
+  });
+});
