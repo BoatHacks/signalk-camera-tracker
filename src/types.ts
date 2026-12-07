@@ -52,3 +52,41 @@ export interface PluginSettings {
 
 export type SessionState =
   "idle" | "acquiring" | "tracking" | "out-of-range" | "lost" | "error";
+
+/** What a camera can do, in its own native frame (degrees, optical magnification). */
+export interface CameraLimits {
+  panMin: number;
+  panMax: number;
+  tiltMin: number;
+  tiltMax: number;
+  zoomMin: number;
+  zoomMax: number;
+  /** Horizontal field of view at zoomMin, in degrees. */
+  hfovWide: number;
+}
+
+export type UnreachableReason = "pan-dead-zone" | "tilt-limit";
+
+export interface AimInfo {
+  /** Camera-to-target distance, metres. */
+  range: number;
+  /** True bearing from the camera to the target, radians. */
+  bearingTrue: number;
+  /** Bearing relative to the bow, radians, positive to starboard. */
+  relativeBearing: number;
+  /** Depression below horizontal in the level frame, radians (negative = above). */
+  depression: number;
+}
+
+/** The pose to command a camera to, in the camera's native frame. */
+export interface Aim {
+  /** Degrees, within the camera's pan range (clamped when unreachable). */
+  pan: number;
+  /** Degrees, within the camera's tilt range (clamped when unreachable). */
+  tilt: number;
+  /** Optical magnification, within the camera's zoom range. */
+  zoom: number;
+  reachable: boolean;
+  reason?: UnreachableReason;
+  info: AimInfo;
+}
