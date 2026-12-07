@@ -44,6 +44,21 @@ beforeAll(async () => {
     .replace(/<script[\s\S]*?<\/script>/g, "");
   vi.stubGlobal("fetch", (url: string, init?: { body?: string }) => {
     const path = url.replace("/plugins/signalk-camera-tracker", "");
+    if (path === "/signalk/v2/api/resources/waypoints") {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.resolve({
+            a: {
+              name: "Buoy",
+              feature: {
+                geometry: { type: "Point", coordinates: [0.6, 40.6] },
+              },
+            },
+          }),
+      });
+    }
     const body: unknown = init?.body ? JSON.parse(init.body) : undefined;
     if (body !== undefined) posts.push({ path, body });
     return Promise.resolve({
@@ -87,6 +102,25 @@ describe("webapp", () => {
     await vi.waitFor(() => expect(sent("track")).toHaveLength(1));
     expect(sent("track")[0]).toEqual({
       target: { kind: "ais", id: "urn:mrn:imo:mmsi:244060000" },
+      zoom: "auto",
+    });
+  });
+
+  it("tracks a waypoint", async () => {
+    const waypoints = el<HTMLDetailsElement>("waypointbox");
+    waypoints.open = true;
+    waypoints.dispatchEvent(new Event("toggle"));
+    await vi.waitFor(() =>
+      expect(el("waypoints").querySelector("button")).not.toBeNull(),
+    );
+    el("waypoints").querySelector("button")!.click();
+    await vi.waitFor(() => expect(sent("track")).toHaveLength(2));
+    expect(sent("track")[1]).toEqual({
+      target: {
+        kind: "position",
+        position: { latitude: 40.6, longitude: 0.6 },
+        name: "Buoy",
+      },
       zoom: "auto",
     });
   });

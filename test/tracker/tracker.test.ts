@@ -444,3 +444,36 @@ describe("moves that take a while", () => {
     expect(states[4]).toBe("tracking");
   });
 });
+
+describe("camera errors and roll/pitch", () => {
+  it("stops the camera when it fails while being tracked", async () => {
+    const t = build();
+    await t.start({ kind: "ais", id: SHIP });
+    await t.tick();
+    driver.commands = [];
+    driver.failNext = new CameraError("gone");
+    await t.tick(); // the position read fails
+    expect(t.snapshot().state).toBe("error");
+    expect(driver.commands).toEqual(["stop"]);
+  });
+
+  it("says whether roll and pitch are being corrected", async () => {
+    const t = build();
+    await t.start({ kind: "ais", id: SHIP });
+    await t.tick();
+    expect(t.snapshot().attitude).toBe("missing");
+    const self = (tree.vessels as Record<string, Record<string, unknown>>)[
+      SELF
+    ]!;
+    const navigation = self.navigation as Record<string, unknown>;
+    navigation.attitude = {
+      ...leaf({ roll: 0, pitch: 0 }),
+      timestamp: new Date(clock).toISOString(),
+    };
+    await t.tick();
+    expect(t.snapshot().attitude).toBe("ok");
+    expect(snaps.at(-1)!.attitude).toBe("ok");
+    await t.stop();
+    expect(t.snapshot().attitude).toBeUndefined();
+  });
+});

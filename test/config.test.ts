@@ -21,6 +21,7 @@ describe("mergeSettings", () => {
       maxSlewSpeedFraction: 0.6,
       headingStaleSeconds: 5,
       attitudeStaleSeconds: 3,
+      targetListRangeMetres: 20_000,
       resumeTracking: false,
     });
   });
@@ -222,5 +223,26 @@ describe("buildSchema", () => {
     expect(schema.properties.cameras.items.required).toEqual(
       expect.arrayContaining(["id", "backend", "address"]),
     );
+  });
+});
+
+describe("disabled cameras", () => {
+  const camera = { id: "mast", backend: "dahua", address: "x" };
+
+  it("leaves out a camera that is switched off, without a warning", () => {
+    const { settings, warnings } = mergeSettings({
+      cameras: [{ ...camera, enabled: false }],
+    });
+    expect(settings.cameras).toEqual([]);
+    expect(warnings).toEqual([]);
+  });
+
+  it("keeps a camera that is on or does not say", () => {
+    for (const enabled of [true, undefined]) {
+      const { settings } = mergeSettings({
+        cameras: [{ ...camera, enabled }],
+      });
+      expect(settings.cameras).toHaveLength(1);
+    }
   });
 });

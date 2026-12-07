@@ -6,6 +6,7 @@ import {
   jogVector,
   parseLatLon,
   positionTarget,
+  waypointList,
 } from "../../public/lib.js";
 
 describe("webapp helpers", () => {
@@ -35,6 +36,39 @@ describe("webapp helpers", () => {
     expect(positionTarget({ latitude: 1, longitude: 2 })).toEqual({
       kind: "position",
       position: { latitude: 1, longitude: 2 },
+    });
+  });
+});
+
+describe("waypointList", () => {
+  const point = (coordinates: unknown, name?: string) => ({
+    ...(name && { name }),
+    feature: { geometry: { type: "Point", coordinates } },
+  });
+
+  it("reads Signal K waypoint resources, sorted by name", () => {
+    expect(
+      waypointList({
+        b: point([0.7, 40.7], "Reef"),
+        a: point([0.6, 40.6], "Buoy"),
+        c: point([0.5, 40.5]),
+        d: point("junk", "Broken"),
+        e: null,
+      }),
+    ).toEqual([
+      { name: "Buoy", latitude: 40.6, longitude: 0.6 },
+      { name: "Reef", latitude: 40.7, longitude: 0.7 },
+      { name: "Waypoint", latitude: 40.5, longitude: 0.5 },
+    ]);
+    expect(waypointList(undefined)).toEqual([]);
+  });
+
+  it("carries the name into the target", () => {
+    const position = { latitude: 1, longitude: 2 };
+    expect(positionTarget(position, "Buoy")).toEqual({
+      kind: "position",
+      position,
+      name: "Buoy",
     });
   });
 });

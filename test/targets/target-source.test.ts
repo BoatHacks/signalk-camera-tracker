@@ -6,7 +6,11 @@ import {
 import { distance } from "../../src/geometry/earth.js";
 import { fakeData, leaf, NOW } from "../helpers/fake-data.js";
 
-const SETTINGS = { aisStaleSeconds: 600, fusedStaleSeconds: 10 };
+const SETTINGS = {
+  aisStaleSeconds: 600,
+  fusedStaleSeconds: 10,
+  targetListRangeMetres: 20_000,
+};
 const OWN = { latitude: 40.6, longitude: 0.6 };
 const SELF = "urn:mrn:imo:mmsi:111111111";
 const SHIP = "urn:mrn:imo:mmsi:244060000";
@@ -251,6 +255,14 @@ describe("listCandidates", () => {
       },
     });
     expect(new TargetSource(d, SETTINGS).listCandidates(NOW)).toEqual([]);
+  });
+
+  it("leaves out what is beyond the list range", () => {
+    const near = { ...SETTINGS, targetListRangeMetres: 1000 };
+    expect(new TargetSource(data(), near).listCandidates(NOW)).toEqual([]);
+    expect(new TargetSource(data(), SETTINGS).listCandidates(NOW)).toHaveLength(
+      1,
+    );
   });
 
   it("returns an empty list without an own position", () => {
