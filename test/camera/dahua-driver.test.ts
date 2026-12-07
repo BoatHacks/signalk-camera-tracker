@@ -1,0 +1,239 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  DahuaDriver,
+  zoomToArg,
+  argToZoom,
+} from "../../src/camera/dahua-driver.js";
+import { startFakeDahua, type FakeDahua } from "../helpers/fake-dahua.js";
+import type { CameraConfig } from "../../src/types.js";
+
+let fake: FakeDahua;
+let driver: DahuaDriver;
+
+function config(over: Partial<CameraConfig> = {}): CameraConfig {
+  return {
+    id: "mast",
+    name: "Mast",
+    backend: "dahua",
+    address: fake.address,
+    user: "tester",
+    password: "s3cret",
+    mounting: {
+      offsetX: 0,
+      offsetY: 0,
+      panZero: 0,
+      panSign: 1,
+      orientation: "upright",
+    },
+    ...over,
+  };
+}
+
+const last = () => fake.requests[fake.requests.length - 1] ?? "";
+const ptz = () =>
+  fake.requests.filter(
+    (r) => r.includes("action=start") || r.includes("action=stop"),
+  );
+
+beforeEach(async () => {
+  fake = await startFakeDahua("tester", "s3cret");
+  driver = new DahuaDriver(config(), { timeoutMs: 1000 });
+});
+afterEach(async () => {
+  driver.close();
+  await fake.close();
+});
+
+describe("zoom table", () => {
+  it("maps magnification to the PositionABS argument and back", () => {
+    expect(zoomToArg(1)).toBe(1);
+    expect(zoomToArg(1.67)).toBeCloseTo(32, 0);
+    expect(zoomToArg(2.4)).toBeCloseTo(64, 0);
+    expect(zoomToArg(3.95)).toBe(128);
+    expect(argToZoom(64)).toBeCloseTo(2.4, 5);
+    expect(argToZoom(1)).toBe(1);
+  });
+
+  it("clamps outside the table and interpolates between points", () => {
+    expect(zoomToArg(0.5)).toBe(1);
+    expect(zoomToArg(10)).toBe(128);
+    const mid = zoomToArg(2);
+    expect(mid).toBeGreaterThan(32);
+    expect(mid).toBeLessThan(64);
+    // Round trip.
+    expect(argToZoom(zoomToArg(2.2))).toBeCloseTo(2.2, 1);
+  });
+});
+
+describe("caps", () => {
+  it("reads pan and tilt limits from the camera and reports true feedback", async () => {
+    const caps = await driver.caps();
+    expect(caps.limits).toMatchObject({
+      panMin: 0,
+      panMax: 355,
+      tiltMin: -15,
+      tiltMax: 90,
+      zoomMin: 1,
+      hfovWide: 60,
+    });
+    expect(caps.limits.zoomMax).toBeCloseTo(3.95, 2);
+    expect(caps.feedback).toBe("true");
+    expect(caps.presets).toBe(true);
+  });
+
+  it("takes the wide field of view from the config", async () => {
+    const d = new DahuaDriver(config({ hfovWide: 98 }), { timeoutMs: 1000 });
+    expect((await d.caps()).limits.hfovWide).toBe(98);
+    d.close();
+  });
+
+  it("is read once and cached", async () => {
+    await driver.caps();
+    await driver.caps();
+    expect(
+      fake.requests.filter((r) => r.includes("getCurrentProtocolCaps")),
+    ).toHaveLength(1);
+  });
+});
+
+describe("pose", () => {
+  it("reads pan, tilt, zoom magnification and motion state", async () => {
+    const p = await driver.pose();
+    expect(p).toEqual({ pan: 135.53, tilt: 88.82, zoom: 1, moving: false });
+  });
+
+  it("reports motion and a zoomed lens", async () => {
+    fake.setStatus(
+      "status.Postion[0]=10.5\nstatus.Postion[1]=-3\nstatus.ZoomValue=240\nstatus.MoveStatus=Moving\n",
+    );
+    expect(await driver.pose()).toEqual({
+      pan: 10.5,
+      tilt: -3,
+      zoom: 2.4,
+      moving: true,
+    });
+  });
+
+  it("rejects an unparsable status as a protocol error", async () => {
+    fake.setStatus("garbage");
+    await expect(driver.pose()).rejects.toMatchObject({ code: "protocol" });
+  });
+});
+
+describe("moves", () => {
+  it("sends an absolute move with pan, tilt and the mapped zoom argument", async () => {
+    await driver.moveAbsolute({ pan: 120.25, tilt: 12.5, zoom: 2.4 });
+    const url = new URL(`http://x${last()}`);
+    expect(url.pathname).toBe("/cgi-bin/ptz.cgi");
+    expect(url.searchParams.get("code")).toBe("PositionABS");
+    expect(url.searchParams.get("arg1")).toBe("120.25");
+    expect(url.searchParams.get("arg2")).toBe("12.5");
+    expect(Number(url.searchParams.get("arg3"))).toBeCloseTo(64, 0);
+  });
+
+  it("keeps the current zoom when none is given", async () => {
+    fake.setStatus(
+      "status.Postion[0]=1\nstatus.Postion[1]=2\nstatus.ZoomValue=240\nstatus.MoveStatus=Idle\n",
+    );
+    await driver.moveAbsolute({ pan: 10, tilt: 10 });
+    expect(
+      Number(new URL(`http://x${last()}`).searchParams.get("arg3")),
+    ).toBeCloseTo(64, 0);
+  });
+
+  it("refuses a move outside the camera's limits", async () => {
+    await expect(driver.moveAbsolute({ pan: 357, tilt: 0 })).rejects.toThrow(
+      /limit/i,
+    );
+    await expect(driver.moveAbsolute({ pan: 10, tilt: 120 })).rejects.toThrow(
+      /limit/i,
+    );
+    await expect(
+      driver.moveAbsolute({ pan: Number.NaN, tilt: 0 }),
+    ).rejects.toThrow();
+    expect(ptz()).toHaveLength(0);
+  });
+
+  it("goes to a preset", async () => {
+    await driver.gotoPreset("3");
+    const url = new URL(`http://x${last()}`);
+    expect(url.searchParams.get("code")).toBe("GotoPreset");
+    expect(url.searchParams.get("arg2")).toBe("3");
+  });
+
+  it("rejects an invalid preset token", async () => {
+    await expect(driver.gotoPreset("abc")).rejects.toThrow();
+    await expect(driver.gotoPreset("0")).rejects.toThrow();
+  });
+});
+
+describe("velocity", () => {
+  const code = (i: number) => new URL(`http://x${ptz()[i]!}`).searchParams;
+
+  it("maps directions: Left raises pan, Down raises tilt", async () => {
+    await driver.moveVelocity({ pan: 1, tilt: 0 });
+    expect(code(0).get("code")).toBe("Left");
+    expect(code(0).get("action")).toBe("start");
+    await driver.moveVelocity({ pan: -1, tilt: 0 });
+    // A change of direction stops the old move first.
+    expect(code(1).get("action")).toBe("stop");
+    expect(code(2).get("code")).toBe("Right");
+    await driver.moveVelocity({ pan: 0.5, tilt: -0.5 });
+    expect(code(4).get("code")).toBe("LeftUp");
+    await driver.moveVelocity({ pan: -0.5, tilt: 0.5 });
+    expect(code(6).get("code")).toBe("RightDown");
+  });
+
+  it("scales the speed to the camera's 1..8 levels", async () => {
+    await driver.moveVelocity({ pan: 1, tilt: 0 });
+    expect(code(0).get("arg2")).toBe("8");
+    await driver.moveVelocity({ pan: 0.25, tilt: 0 });
+    // Same direction: no stop needed, the speed is just restarted.
+    const params = new URL(`http://x${ptz().at(-1)!}`).searchParams;
+    expect(params.get("arg2")).toBe("2");
+  });
+
+  it("stops when the velocity is zero and does nothing when already stopped", async () => {
+    await driver.moveVelocity({ pan: 1, tilt: 0 });
+    await driver.moveVelocity({ pan: 0, tilt: 0 });
+    expect(new URL(`http://x${ptz().at(-1)!}`).searchParams.get("action")).toBe(
+      "stop",
+    );
+    const n = ptz().length;
+    await driver.moveVelocity({ pan: 0, tilt: 0 });
+    expect(ptz()).toHaveLength(n);
+  });
+
+  it("stop() always sends a stop", async () => {
+    await driver.stop();
+    expect(new URL(`http://x${ptz().at(-1)!}`).searchParams.get("action")).toBe(
+      "stop",
+    );
+  });
+});
+
+describe("errors and snapshot", () => {
+  it("turns an HTTP error into an http CameraError", async () => {
+    fake.failNext(500);
+    await expect(driver.pose()).rejects.toMatchObject({ code: "http" });
+  });
+
+  it("times out on a slow camera", async () => {
+    fake.delayNext(1500);
+    await expect(driver.pose()).rejects.toMatchObject({ code: "timeout" });
+  });
+
+  it("fetches a snapshot", async () => {
+    const s = await driver.snapshot();
+    expect(s.contentType).toBe("image/jpeg");
+    expect(s.data.length).toBeGreaterThan(0);
+  });
+
+  it("reports a wrong password as an auth error", async () => {
+    const d = new DahuaDriver(config({ password: "nope" }), {
+      timeoutMs: 1000,
+    });
+    await expect(d.pose()).rejects.toMatchObject({ code: "auth" });
+    d.close();
+  });
+});

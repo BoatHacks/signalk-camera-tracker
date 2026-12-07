@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { createDriver } from "../../src/camera/factory.js";
+import { DahuaDriver } from "../../src/camera/dahua-driver.js";
+import type { CameraConfig } from "../../src/types.js";
+
+const base: CameraConfig = {
+  id: "c",
+  name: "C",
+  backend: "dahua",
+  address: "127.0.0.1",
+  user: "u",
+  password: "p",
+  mounting: {
+    offsetX: 0,
+    offsetY: 0,
+    panZero: 0,
+    panSign: 1,
+    orientation: "upright",
+  },
+};
+
+describe("createDriver", () => {
+  it("creates a Dahua driver for the dahua backend", () => {
+    const d = createDriver(base);
+    expect(d).toBeInstanceOf(DahuaDriver);
+    d.close();
+  });
+});

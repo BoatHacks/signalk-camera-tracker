@@ -109,6 +109,13 @@ describe("mergeSettings cameras", () => {
     });
   });
 
+  it("keeps a plausible hfovWide and ignores an implausible one", () => {
+    const ok = mergeSettings({ cameras: [{ ...valid, hfovWide: 98 }] });
+    expect(ok.settings.cameras[0]?.hfovWide).toBe(98);
+    const bad = mergeSettings({ cameras: [{ ...valid, hfovWide: 500 }] });
+    expect(bad.settings.cameras[0]?.hfovWide).toBeUndefined();
+  });
+
   it("drops invalid cameras with a warning", () => {
     const { settings, warnings } = mergeSettings({
       cameras: [
