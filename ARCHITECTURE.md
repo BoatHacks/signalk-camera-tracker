@@ -99,8 +99,7 @@ interface CameraDriver {
 
 All angles at the interface are degrees in the camera's own native frame (pan 0-355°, tilt as the camera reports it). Drivers translate to and from their wire units.
 
-- **OnvifDriver.** Own minimal SOAP client (WS-Security UsernameToken digest, using the camera's own clock for the `Created` time, because cameras can be unsynchronised). Maps ONVIF's −1…1 spaces to native angles from the camera's reported ranges. Declares `feedback: 'commanded'` when it detects that `GetStatus` echoes the command (observed on the Dahua), and uses short request timeouts with a circuit breaker because the SOAP server stalls under polling during motion.
-  - **ASSUMPTION:** an own small client beats the `onvif` npm package here, because we need per-request timeouts and control of polling. Revisit if other cameras need many ONVIF corner cases.
+- **OnvifDriver.** Own minimal SOAP client (`onvif-soap.ts`: WS-Security UsernameToken digest stamped with the camera's own clock, regex parsing of the few responses used). Maps ONVIF's −1…1 spaces to degrees from the per-camera mapping. Declares `feedback: 'commanded'` and answers `pose()` from the last command, so the camera is not polled while it moves.
 - **DahuaDriver.** HTTP digest to `/cgi-bin/ptz.cgi` (`PositionABS`, `start|stop` with `Left|Right|Up|Down|LeftUp|…`, `GotoPreset`, `getStatus`) and `configManager.cgi` for reads. Declares `feedback: 'true'`. Native units are already degrees.
 - Motion commands go to a camera one at a time; `stop()` goes ahead of them and drops any still queued; status and snapshot requests never wait for a move.
 

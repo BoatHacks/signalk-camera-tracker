@@ -116,6 +116,22 @@ describe("mergeSettings cameras", () => {
     expect(bad.settings.cameras[0]?.hfovWide).toBeUndefined();
   });
 
+  it("keeps a plausible ONVIF mapping and ignores implausible values", () => {
+    const { settings } = mergeSettings({
+      cameras: [
+        {
+          ...valid,
+          onvif: { panAtMin: 355, panAtMax: 0, tiltAtMin: 999, zoomMax: 5 },
+        },
+      ],
+    });
+    expect(settings.cameras[0]?.onvif).toEqual({
+      panAtMin: 355,
+      panAtMax: 0,
+      zoomMax: 5,
+    });
+  });
+
   it("drops invalid cameras with a warning", () => {
     const { settings, warnings } = mergeSettings({
       cameras: [

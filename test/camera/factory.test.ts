@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createDriver } from "../../src/camera/factory.js";
 import { DahuaDriver } from "../../src/camera/dahua-driver.js";
+import { OnvifDriver } from "../../src/camera/onvif-driver.js";
 import type { CameraConfig } from "../../src/types.js";
 
 const base: CameraConfig = {
@@ -23,6 +24,12 @@ describe("createDriver", () => {
   it("creates a Dahua driver for the dahua backend", () => {
     const d = createDriver(base);
     expect(d).toBeInstanceOf(DahuaDriver);
+    d.close();
+  });
+
+  it("creates an ONVIF driver for the onvif backend", () => {
+    const d = createDriver({ ...base, backend: "onvif" });
+    expect(d).toBeInstanceOf(OnvifDriver);
     d.close();
   });
 });

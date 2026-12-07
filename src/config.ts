@@ -1,4 +1,9 @@
-import type { CameraConfig, Mounting, PluginSettings } from "./types.js";
+import type {
+  CameraConfig,
+  Mounting,
+  OnvifMapping,
+  PluginSettings,
+} from "./types.js";
 
 // Plugin configuration: the JSON schema shown in the Signal K admin UI, the
 // defaults agreed in SPEC.md §9, and validation of what the user saved.
@@ -112,6 +117,25 @@ function parseMounting(raw: unknown): Mounting {
   return mounting;
 }
 
+const ONVIF_FIELDS = [
+  ["panAtMin", "Pan angle at ONVIF x = -1 (deg)", -360, 360],
+  ["panAtMax", "Pan angle at ONVIF x = +1 (deg)", -360, 360],
+  ["tiltAtMin", "Tilt angle at ONVIF y = -1 (deg)", -180, 180],
+  ["tiltAtMax", "Tilt angle at ONVIF y = +1 (deg)", -180, 180],
+  ["zoomAtZero", "Magnification at ONVIF zoom 0 (usually 1)", 0, 1],
+  ["zoomMax", "Optical magnification at full zoom", 1, 100],
+] as const;
+
+function parseOnvif(raw: unknown): OnvifMapping | undefined {
+  if (!isRecord(raw)) return undefined;
+  const out: OnvifMapping = {};
+  for (const [key, , min, max] of ONVIF_FIELDS) {
+    const value = raw[key];
+    if (finite(value) && value >= min && value <= max) out[key] = value;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 function parseCamera(
   raw: unknown,
   index: number,
@@ -156,6 +180,8 @@ function parseCamera(
   };
   const profile = str(raw.profile);
   if (profile) camera.profile = profile;
+  const onvif = parseOnvif(raw.onvif);
+  if (onvif) camera.onvif = onvif;
   const homePreset = str(raw.homePreset);
   if (homePreset) camera.homePreset = homePreset;
   if (finite(raw.hfovWide) && raw.hfovWide >= 10 && raw.hfovWide <= 170) {
@@ -253,6 +279,16 @@ export function buildSchema() {
             profile: {
               type: "string" as const,
               title: "ONVIF media profile token (optional)",
+            },
+            onvif: {
+              type: "object" as const,
+              title: "ONVIF position mapping (ONVIF backend only)",
+              properties: Object.fromEntries(
+                ONVIF_FIELDS.map(([key, title, minimum, maximum]) => [
+                  key,
+                  { type: "number" as const, title, minimum, maximum },
+                ]),
+              ),
             },
             homePreset: {
               type: "string" as const,

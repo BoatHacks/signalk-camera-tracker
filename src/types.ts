@@ -17,6 +17,21 @@ export interface Mounting {
   orientation: "upright" | "inverted";
 }
 
+/**
+ * How ONVIF's generic -1..1 position space maps to degrees, which cameras do
+ * not report: the angle at each end of the range. Swapping them reverses an axis.
+ */
+export interface OnvifMapping {
+  panAtMin?: number;
+  panAtMax?: number;
+  tiltAtMin?: number;
+  tiltAtMax?: number;
+  /** Magnification that ONVIF zoom 0 stands for (default 1; some cameras count from 0). */
+  zoomAtZero?: number;
+  /** Optical magnification at full zoom; absent = leave the zoom alone. */
+  zoomMax?: number;
+}
+
 export interface CameraConfig {
   id: string;
   name: string;
@@ -26,6 +41,7 @@ export interface CameraConfig {
   password: string;
   /** ONVIF media profile token. */
   profile?: string;
+  onvif?: OnvifMapping;
   mounting: Mounting;
   /** Preset token to return to when tracking is released. */
   homePreset?: string;
