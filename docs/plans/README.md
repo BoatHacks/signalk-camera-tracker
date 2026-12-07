@@ -8,8 +8,8 @@ Ordered so each one is testable before the next relies on it: pure logic first, 
 
 | #   | Milestone                                                                                                                     | Mainly                               | Needs hardware?            |
 | --- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | -------------------------- |
-| M1  | Project scaffold: package, TypeScript, Vitest, plugin skeleton, config schema                                                 | `src/index.ts`                       | No                         |
-| M2  | Geometry: bearing/range, pan/tilt/zoom, dead zone, roll/pitch, mounting orientation                                           | `src/geometry/`                      | No                         |
+| M1  | ✅ Project scaffold: package, TypeScript, Vitest, plugin skeleton, config schema                                              | `src/index.ts`                       | No                         |
+| M2  | ✅ Geometry: bearing/range, pan/tilt/zoom, dead zone, roll/pitch, mounting orientation                                        | `src/geometry/`                      | No                         |
 | M3  | Pose and target sources: Signal K subscriptions, dead-reckoning, staleness, `targets.*` / `sameAs`                            | `src/pose/`, `src/targets/`          | No (fixtures)              |
 | M4  | Camera driver interface and **Dahua driver**: native API, feedback, limits                                                    | `src/camera/`                        | Yes: reference camera      |
 | M5  | Tracker: state machine, control loop (absolute with dead-band), lost-to-home, safety stops                                    | `src/tracker/`                       | Simulated driver first     |

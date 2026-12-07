@@ -66,13 +66,18 @@ Resolves a target reference to a current `Target` (SPEC §4).
 
 ### 2.3 Geometry
 
-Pure functions, no state. Inputs: own pose, target, camera mounting, camera limits. Outputs: `Aim { pan, tilt, zoom, reachable, reason }`.
+Pure functions, no state, in `src/geometry/`: `angles.ts` (wrapping and unit helpers), `earth.ts` (great-circle distance and bearing, small offsets) and `aim.ts` (`computeAim`, `hfovAtZoom`). Input: own pose, target, camera mounting, the camera's resolved height and its limits (`CameraLimits`). Output: `Aim { pan, tilt, zoom, reachable, reason?, info }`, where `info` carries range, true and relative bearing and depression for display.
 
-- Bearing and range: great-circle or equirectangular at these ranges.
-- Pan: `bearingTrue − headingTrue − panZeroOffset`, wrapped into the camera's pan range (0-355° for the reference camera); unreachable if in the dead zone.
-- Tilt: depression angle `atan2(cameraHeight − targetHeight, range)` plus curvature/refraction term for long range, then corrected for roll and pitch rotated into the camera's pan direction; mapped through the mounting orientation (upright or inverted).
-- Zoom: so the target occupies `zoomFillFraction` of the frame, using AIS length or a default size, clamped to the camera's range.
-- Camera height defaults to `design.airHeight`, overridable per camera.
+Units: Signal K quantities (heading, roll, pitch, bearings) in radians, positions in degrees, distances in metres; camera-facing pan, tilt and field of view in degrees; zoom as optical magnification (drivers translate to wire units).
+
+- Camera position: the GPS position plus the mounting offsets (forward, starboard) rotated by heading.
+- Range and bearing: great-circle (haversine).
+- Depression: `atan2(cameraHeight − targetHeight, range) + range / (2 · 7/6 · R)`, i.e. with standard refraction, which also reproduces the horizon dip.
+- Boat attitude: the direction to the target is built in a heading-aligned frame (x forward, y starboard, z down) and rotated by the inverse of pitch and roll, so pan and tilt are in the boat's own frame where the camera is mounted. Missing attitude means no correction. Roll is positive to starboard, pitch positive bow up (Signal K).
+- Pan: `panZero + panSign · bodyPan`, wrapped into the camera's range; tilt: the body-frame depression for an `upright` mount, its negative for an `inverted` mount (an assumption to confirm during mounting calibration, M9).
+- Reachability: a pan in the dead zone (355° to 360° on the reference camera) or a tilt outside the limits sets `reachable: false` with `pan-dead-zone` or `tilt-limit`, and `pan`/`tilt` are clamped to the nearest reachable pose so the tracker can hold there. A miss of 0.25° or less counts as reachable.
+- Zoom: the magnification at which the target (AIS length or the default size) fills `zoomFillFraction` of the frame width, from `tan(hfov/2) = tan(hfovWide/2) / zoom`, clamped to the camera's zoom range. `hfovWide` is the horizontal field of view at zoom 1 and is not provided by ONVIF; it will be a per-camera setting.
+- Camera height defaults to `design.airHeight`, overridable per camera; the caller resolves it.
 
 ### 2.4 CameraDriver (interface) and drivers
 
