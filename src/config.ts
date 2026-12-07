@@ -1,0 +1,307 @@
+import type { CameraConfig, Mounting, PluginSettings } from "./types.js";
+
+// Plugin configuration: the JSON schema shown in the Signal K admin UI, the
+// defaults agreed in SPEC.md §9, and validation of what the user saved.
+
+export const SCHEMA_DEFAULTS: PluginSettings = {
+  cameras: [],
+  tickRateHz: 4,
+  aisStaleSeconds: 600,
+  fusedStaleSeconds: 10,
+  lostToHomeSeconds: 60,
+  deadBandFovFraction: 0.1,
+  deadBandMinDegrees: 0.3,
+  defaultTargetSizeMetres: 10,
+  zoomFillFraction: 0.3,
+  maxSlewSpeedFraction: 0.6,
+  headingStaleSeconds: 5,
+  attitudeStaleSeconds: 3,
+  resumeTracking: false,
+};
+
+type NumericKey = {
+  [K in keyof PluginSettings]: PluginSettings[K] extends number ? K : never;
+}[keyof PluginSettings];
+
+/** Allowed range for each numeric setting; values outside are clamped. */
+const RANGES: Record<NumericKey, { min: number; max: number; title: string }> =
+  {
+    tickRateHz: { min: 1, max: 10, title: "Control tick rate (Hz)" },
+    aisStaleSeconds: {
+      min: 30,
+      max: 3600,
+      title: "AIS target stale after (s)",
+    },
+    fusedStaleSeconds: {
+      min: 2,
+      max: 300,
+      title: "Radar/fused target stale after (s)",
+    },
+    lostToHomeSeconds: {
+      min: 5,
+      max: 3600,
+      title: "Return to home preset after target lost (s)",
+    },
+    deadBandFovFraction: {
+      min: 0,
+      max: 0.5,
+      title: "Tracking dead-band (fraction of horizontal field of view)",
+    },
+    deadBandMinDegrees: {
+      min: 0,
+      max: 5,
+      title: "Minimum tracking dead-band (degrees)",
+    },
+    defaultTargetSizeMetres: {
+      min: 1,
+      max: 400,
+      title: "Default target size (m), used when AIS length is unknown",
+    },
+    zoomFillFraction: {
+      min: 0.05,
+      max: 0.9,
+      title: "Target size as a fraction of frame width when zooming",
+    },
+    maxSlewSpeedFraction: {
+      min: 0.05,
+      max: 1,
+      title: "Maximum slew speed (fraction of camera maximum)",
+    },
+    headingStaleSeconds: {
+      min: 1,
+      max: 60,
+      title: "Heading stale after (s); tracking stops",
+    },
+    attitudeStaleSeconds: {
+      min: 1,
+      max: 60,
+      title: "Roll/pitch stale after (s); correction is dropped",
+    },
+  };
+
+const NUMERIC_KEYS = Object.keys(RANGES) as NumericKey[];
+
+export interface MergeResult {
+  settings: PluginSettings;
+  /** Human-readable problems with the saved config; never contain passwords. */
+  warnings: string[];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function finite(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function str(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function parseMounting(raw: unknown): Mounting {
+  const m = isRecord(raw) ? raw : {};
+  const mounting: Mounting = {
+    offsetX: finite(m.offsetX) ? m.offsetX : 0,
+    offsetY: finite(m.offsetY) ? m.offsetY : 0,
+    panZero: finite(m.panZero) ? m.panZero : 0,
+    panSign: m.panSign === -1 ? -1 : 1,
+    orientation: m.orientation === "inverted" ? "inverted" : "upright",
+  };
+  if (finite(m.height) && m.height > 0) mounting.height = m.height;
+  return mounting;
+}
+
+function parseCamera(
+  raw: unknown,
+  index: number,
+  seen: Set<string>,
+  warnings: string[],
+): CameraConfig | null {
+  const label = `cameras[${index}]`;
+  if (!isRecord(raw)) {
+    warnings.push(`${label}: not an object, ignored`);
+    return null;
+  }
+  const id = str(raw.id);
+  if (!id) {
+    warnings.push(`${label}: missing id, ignored`);
+    return null;
+  }
+  if (seen.has(id)) {
+    warnings.push(`${label}: duplicate id "${id}", ignored`);
+    return null;
+  }
+  const backend = raw.backend;
+  if (backend !== "onvif" && backend !== "dahua") {
+    warnings.push(
+      `${label} "${id}": backend must be "onvif" or "dahua", ignored`,
+    );
+    return null;
+  }
+  const address = str(raw.address);
+  if (!address) {
+    warnings.push(`${label} "${id}": missing address, ignored`);
+    return null;
+  }
+  seen.add(id);
+  const camera: CameraConfig = {
+    id,
+    name: str(raw.name) || id,
+    backend,
+    address,
+    user: str(raw.user),
+    password: typeof raw.password === "string" ? raw.password : "",
+    mounting: parseMounting(raw.mounting),
+  };
+  const profile = str(raw.profile);
+  if (profile) camera.profile = profile;
+  const homePreset = str(raw.homePreset);
+  if (homePreset) camera.homePreset = homePreset;
+  return camera;
+}
+
+/** Fill defaults, clamp ranges and drop invalid cameras. Never throws, never mutates `raw`. */
+export function mergeSettings(raw: unknown): MergeResult {
+  const input = isRecord(raw) ? raw : {};
+  const warnings: string[] = [];
+  const settings: PluginSettings = { ...SCHEMA_DEFAULTS, cameras: [] };
+
+  for (const key of NUMERIC_KEYS) {
+    const value = input[key];
+    if (value === undefined) continue;
+    const { min, max } = RANGES[key];
+    if (!finite(value)) {
+      warnings.push(`${key}: not a number, using ${SCHEMA_DEFAULTS[key]}`);
+      continue;
+    }
+    const clamped = Math.min(max, Math.max(min, value));
+    if (clamped !== value) {
+      warnings.push(
+        `${key}: ${value} is outside ${min}..${max}, using ${clamped}`,
+      );
+    }
+    settings[key] = clamped;
+  }
+
+  if (typeof input.resumeTracking === "boolean") {
+    settings.resumeTracking = input.resumeTracking;
+  }
+
+  if (Array.isArray(input.cameras)) {
+    const seen = new Set<string>();
+    input.cameras.forEach((cam, i) => {
+      const parsed = parseCamera(cam, i, seen, warnings);
+      if (parsed) settings.cameras.push(parsed);
+    });
+  }
+
+  return { settings, warnings };
+}
+
+interface NumberProperty {
+  type: "number";
+  title: string;
+  default: number;
+  minimum: number;
+  maximum: number;
+}
+
+/** JSON schema for the Plugin Config screen. */
+export function buildSchema() {
+  const numbers = {} as Record<NumericKey, NumberProperty>;
+  for (const key of NUMERIC_KEYS) {
+    const { min, max, title } = RANGES[key];
+    numbers[key] = {
+      type: "number",
+      title,
+      default: SCHEMA_DEFAULTS[key],
+      minimum: min,
+      maximum: max,
+    };
+  }
+  return {
+    type: "object" as const,
+    properties: {
+      cameras: {
+        type: "array" as const,
+        title: "Cameras",
+        items: {
+          type: "object" as const,
+          required: ["id", "backend", "address"],
+          properties: {
+            id: {
+              type: "string" as const,
+              title: "Camera id (letters, digits, dashes)",
+            },
+            name: { type: "string" as const, title: "Display name" },
+            backend: {
+              type: "string" as const,
+              title: "Backend",
+              enum: ["onvif", "dahua"],
+              default: "onvif",
+            },
+            address: {
+              type: "string" as const,
+              title: "IP address or host name",
+            },
+            user: { type: "string" as const, title: "Camera user" },
+            password: { type: "string" as const, title: "Camera password" },
+            profile: {
+              type: "string" as const,
+              title: "ONVIF media profile token (optional)",
+            },
+            homePreset: {
+              type: "string" as const,
+              title: "Home preset token (optional)",
+            },
+            mounting: {
+              type: "object" as const,
+              title: "Mounting",
+              properties: {
+                height: {
+                  type: "number" as const,
+                  title: "Height above waterline (m); empty = design.airHeight",
+                },
+                offsetX: {
+                  type: "number" as const,
+                  title: "Forward of GPS antenna (m)",
+                  default: 0,
+                },
+                offsetY: {
+                  type: "number" as const,
+                  title: "Starboard of GPS antenna (m)",
+                  default: 0,
+                },
+                panZero: {
+                  type: "number" as const,
+                  title: "Camera pan angle that points at the bow (deg)",
+                  default: 0,
+                },
+                panSign: {
+                  type: "number" as const,
+                  title:
+                    "Pan direction (1 = clockwise, -1 = counter-clockwise)",
+                  enum: [1, -1],
+                  default: 1,
+                },
+                orientation: {
+                  type: "string" as const,
+                  title: "Orientation",
+                  enum: ["upright", "inverted"],
+                  default: "upright",
+                },
+              },
+            },
+          },
+        },
+      },
+      ...numbers,
+      resumeTracking: {
+        type: "boolean" as const,
+        title: "Resume tracking after a restart",
+        default: SCHEMA_DEFAULTS.resumeTracking,
+      },
+    },
+  };
+}
