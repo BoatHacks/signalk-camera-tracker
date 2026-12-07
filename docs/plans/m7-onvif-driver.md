@@ -14,14 +14,14 @@ Own SOAP client rather than the `onvif` package, for per-request timeouts and co
 
 ## Test Strategy
 
-A fake camera replaying responses recorded from the reference Dahua (addresses scrubbed), checking the password digest. On hardware only read-only calls were run (profile discovery, status, snapshot); moves through this driver have not been exercised on the real camera.
+A fake camera replaying responses recorded from the reference Dahua (addresses scrubbed), checking the password digest. On hardware (`test/hardware/behaviour.hw.test.ts`, 2026-12-07) absolute, continuous, stop and preset moves work, checked against the native API: pan and tilt arrive within 0.05°. Zoom is linear in the ONVIF value, from 1.0 at 0.2 to 3.95 at 1.0 on the camera's own scale, so its mapping is `zoomAtZero` 0.26 and `zoomMax` 3.95.
 
 ## Implementation Steps
 
 - [x] Record fixtures
 - [x] Tests
 - [x] `onvif-soap.ts`, `onvif-driver.ts`, config mapping, factory
-- [ ] Hardware check of absolute, continuous, stop and preset moves
+- [x] Hardware check of absolute, continuous, stop and preset moves
 
 ## Files to Create/Modify
 

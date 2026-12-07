@@ -32,7 +32,7 @@ Velocity control stays available in the driver interface but the tracker does no
 
 ## Test Strategy
 
-Unit tests against the fake camera and fake driver. Real-camera checks: `test/hardware/dahua.hw.test.ts` (`CAMERA_HW=1`); the stepped slew has not been exercised on hardware.
+Unit tests against the fake camera and fake driver. Real-camera checks: `test/hardware/dahua.hw.test.ts` (`CAMERA_HW=1`) and `behaviour.hw.test.ts`. On 2026-12-07 a stepped slew of 140° reached `tracking` in about 15.6 s, a stop during a long slew returned in about 0.7 s with the camera coming to rest where it was, and status answered during a move. Zoom travels much longer than pan and tilt (several seconds after they have arrived).
 
 ## Implementation Steps
 
