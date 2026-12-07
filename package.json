@@ -54,6 +54,6 @@
   },
   "signalk": {
     "displayName": "Camera Tracker",
-    "appIcon": "./icon.svg"
+    "appIcon": "./icon.png"
   }
 }

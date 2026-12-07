@@ -42,7 +42,7 @@ export function connect(port = parentPort()) {
     const ready = () => send({ method: "bus.ready" });
     const repeat = setInterval(ready, READY_INTERVAL_MS);
     port.listen((data) => {
-      if (data?.bus !== BUS) return;
+      if (!data || data.bus !== BUS) return;
       const msg = data.msg;
       if (msg.method === "bus.handshake") {
         clearInterval(repeat);
@@ -64,7 +64,8 @@ export function connect(port = parentPort()) {
         if (msg.error) reject(new Error(msg.error.message));
         else ok(msg.result);
       } else if (msg.id === undefined) {
-        listeners.get(msg.method)?.(msg.params);
+        const listener = listeners.get(msg.method);
+        if (listener) listener(msg.params);
       }
     });
     ready();

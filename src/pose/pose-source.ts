@@ -39,6 +39,8 @@ const POSITION_STALE_MS = 30_000;
 /** Rate of turn only counts when this fresh. */
 const ROT_MAX_AGE_MS = 3_000;
 /** Heading is never advanced for longer than this. */
+/** True heading this much older than magnetic is passed over. */
+const TRUE_HEADING_LAG_MS = 2000;
 const HEADING_ADVANCE_MAX_S = 5;
 /** Position is never advanced for longer than this. */
 const POSITION_ADVANCE_MAX_S = 10;
@@ -98,19 +100,26 @@ export class PoseSource {
     const age = (l: { timestampMs: number | undefined }) =>
       l.timestampMs === undefined ? 0 : Math.max(0, nowMs - l.timestampMs);
 
+    const variation = numberLeaf(
+      this.api.getSelfPath("navigation.magneticVariation"),
+    );
+    // A derived true heading can lag its inputs by many seconds.
+    const magneticIsNewer =
+      !!trueHeading &&
+      !!magnetic &&
+      !!variation &&
+      age(trueHeading) - age(magnetic) > TRUE_HEADING_LAG_MS;
+
     let value: number;
     let leafAge: number;
     let source: "true" | "magnetic";
     let timestampMs: number | undefined;
-    if (trueHeading && age(trueHeading) <= maxAge) {
+    if (trueHeading && age(trueHeading) <= maxAge && !magneticIsNewer) {
       value = trueHeading.value;
       leafAge = age(trueHeading);
       source = "true";
       timestampMs = trueHeading.timestampMs;
     } else if (magnetic && age(magnetic) <= maxAge) {
-      const variation = numberLeaf(
-        this.api.getSelfPath("navigation.magneticVariation"),
-      );
       value = magnetic.value + (variation?.value ?? 0);
       leafAge = age(magnetic);
       source = "magnetic";

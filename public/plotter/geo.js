@@ -2,7 +2,7 @@
 
 const EARTH = 6371008.8;
 const DEG = Math.PI / 180;
-const MAX_CONE_METRES = 20_000;
+const MAX_CONE_METRES = 20000;
 
 /** [lon, lat] reached from a position on a bearing (radians) over a distance. */
 export function destination({ latitude, longitude }, bearing, metres) {
@@ -29,7 +29,7 @@ export function overlayData(cameras, own) {
     const from = [own.longitude, own.latitude];
     const to = [target.position.lon, target.position.lat];
     const bearing = aim.info.bearingTrue;
-    const half = ((hfov ?? 60) / 2) * DEG;
+    const half = ((hfov || 60) / 2) * DEG;
     const radius = Math.min(MAX_CONE_METRES, aim.info.range * 1.2);
     const arc = [-1, -0.5, 0, 0.5, 1].map((f) =>
       destination(own, bearing + f * half, radius),
@@ -56,7 +56,7 @@ export function targetFromSelection(selection) {
   if (kind === "vessel" && context && !self) {
     return { kind: "ais", id: context.replace(/^vessels\./, "") };
   }
-  const [longitude, latitude] = featurePosition ?? position ?? [];
+  const [longitude, latitude] = featurePosition || position || [];
   if (kind === "vessel" || latitude === undefined) return undefined;
   return {
     kind: "position",

@@ -13,6 +13,7 @@ function fakeApp() {
     handleMessage: vi.fn(),
     registerPutHandler: vi.fn(),
     getDataDirPath: () => "/nonexistent",
+    setDefaultMetadata: vi.fn(() => Promise.resolve()),
   };
 }
 
@@ -55,6 +56,18 @@ describe("plugin entry", () => {
       () => {},
     );
     expect(String(app.setPluginStatus.mock.calls[0]?.[0])).toMatch(/1 camera/);
+  });
+
+  it("describes the units of what it publishes", () => {
+    const app = fakeApp();
+    plugin(app).start(
+      { cameras: [{ id: "a", backend: "onvif", address: "10.0.0.5" }] },
+      () => {},
+    );
+    expect(app.setDefaultMetadata).toHaveBeenCalledWith(
+      "sensors.cameraTracker.a.range",
+      { units: "m", displayUnits: { category: "distance" } },
+    );
   });
 
   it("logs config warnings without exposing passwords", () => {

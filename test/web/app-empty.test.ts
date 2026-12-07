@@ -19,9 +19,11 @@ describe("webapp without cameras", () => {
       }),
     );
     const script = "../../public/app.js";
-    await import(script); // resolves once the cameras have been loaded
-    expect(document.getElementById("message")!.textContent).toContain(
-      "No cameras configured",
+    await import(script);
+    await vi.waitFor(() =>
+      expect(document.getElementById("message")!.textContent).toContain(
+        "No cameras configured",
+      ),
     );
     expect(document.querySelector("main")!.hidden).toBe(true);
   });

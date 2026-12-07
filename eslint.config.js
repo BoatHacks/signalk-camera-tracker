@@ -10,7 +10,8 @@ export default defineConfig([
   {
     files: ["public/**/*.js"],
     extends: [js.configs.recommended, prettier],
-    languageOptions: { globals: globals.browser },
+    // Chromium 69 (Navico displays) cannot parse newer syntax.
+    languageOptions: { ecmaVersion: 2019, globals: globals.browser },
   },
 
   {

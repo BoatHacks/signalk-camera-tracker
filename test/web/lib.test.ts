@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  backoffDelay,
+  formatClock,
+  parseFormula,
+  themeFor,
+  updateList,
   formatAge,
   formatBearing,
   formatRange,
@@ -12,7 +17,12 @@ import {
 describe("webapp helpers", () => {
   it("formats range, bearing and age", () => {
     expect(formatRange(250)).toBe("250 m");
-    expect(formatRange(3704)).toBe("2.00 nm");
+    expect(formatRange(3704)).toBe("3.7 km");
+    const nm = { formula: "value * 0.000539957", symbol: "nm" };
+    expect(formatRange(3704, nm)).toBe("2 nm");
+    expect(formatRange(3704, { formula: "alert(1)", symbol: "x" })).toBe(
+      "3.7 km",
+    );
     expect(formatBearing(Math.PI / 2)).toBe("090°");
     expect(formatBearing(-0.001)).toBe("000°");
     expect(formatAge(4_000)).toBe("4 s");
@@ -70,5 +80,76 @@ describe("waypointList", () => {
       position,
       name: "Buoy",
     });
+  });
+});
+
+describe("console helpers", () => {
+  it("parses arithmetic over value and nothing else", () => {
+    expect(parseFormula("value * 1.94384")!(10)).toBeCloseTo(19.4384);
+    expect(parseFormula("(value - 273.15) * 9 / 5 + 32")!(373.15)).toBeCloseTo(
+      212,
+    );
+    expect(parseFormula("-value ^ 2")!(3)).toBe(9);
+    for (const bad of ["", "value +", "(value", "globalThis", "value; 1"]) {
+      expect(parseFormula(bad)).toBeUndefined();
+    }
+  });
+
+  it("shows ship's time when the offset is known, otherwise UTC with Z", () => {
+    const noon = Date.UTC(2026, 11, 7, 12, 0);
+    expect(formatClock(noon)).toBe("12:00Z");
+    expect(formatClock(noon, 200)).toBe("14:00");
+    expect(formatClock(noon, "-930")).toBe("02:30");
+  });
+
+  it("backs off from 1 s to a minute with jitter", () => {
+    expect(backoffDelay(0, 0)).toBe(1000);
+    expect(backoffDelay(3, 0)).toBe(8000);
+    expect(backoffDelay(20, 1)).toBe(72000);
+  });
+
+  it("never shows green unless the camera is tracking", () => {
+    expect(themeFor("tracking")).toBe("theme-green");
+    for (const state of ["idle", "offline", undefined]) {
+      expect(themeFor(state)).toBe("theme-offline");
+    }
+    expect(themeFor("error")).toBe("theme-red");
+  });
+
+  it("reuses list rows across updates", () => {
+    const made: string[] = [];
+    const nodes = new Map<string, unknown>();
+    const list = {
+      children: [] as { dataset: Record<string, string> }[],
+      insertBefore(node: never, before: never) {
+        const kids = this.children.filter((k) => k !== node);
+        const at = before ? kids.indexOf(before) : kids.length;
+        kids.splice(at, 0, node);
+        this.children = kids;
+      },
+    };
+    const render = (keys: string[]) =>
+      updateList(
+        list as unknown as Element,
+        keys,
+        (k) => k,
+        (k) => {
+          made.push(k);
+          const node = {
+            dataset: {},
+            remove: () => {
+              list.children = list.children.filter((c) => c !== node);
+            },
+          };
+          return node as unknown as HTMLElement;
+        },
+        (node, k) => nodes.set(k, node),
+      );
+    render(["a", "b"]);
+    const a = nodes.get("a");
+    render(["b", "c", "a"]);
+    expect(made).toEqual(["a", "b", "c"]);
+    expect(list.children.map((c) => c.dataset.key)).toEqual(["b", "c", "a"]);
+    expect(nodes.get("a")).toBe(a);
   });
 });

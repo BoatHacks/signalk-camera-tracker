@@ -8,7 +8,10 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 const posts: { path: string; body: unknown }[] = [];
 const session = { cameraId: "mast", state: "idle", updatedAt: 0 };
 
+let down = false;
+
 function reply(path: string, body: unknown): unknown {
+  if (path.endsWith("environment/mode")) return { value: "night" };
   if (path === "/cameras") {
     return [{ id: "mast", name: "Mast", mounting: { panSign: -1 }, session }];
   }
@@ -61,10 +64,14 @@ beforeAll(async () => {
     }
     const body: unknown = init?.body ? JSON.parse(init.body) : undefined;
     if (body !== undefined) posts.push({ path, body });
+    const failed = down && path.endsWith("/session");
     return Promise.resolve({
-      ok: true,
-      status: 200,
-      json: () => Promise.resolve(reply(path, body)),
+      ok: !failed,
+      status: failed ? 503 : 200,
+      json: () =>
+        Promise.resolve(
+          failed ? { message: "plugin is not running" } : reply(path, body),
+        ),
     });
   });
   vi.stubGlobal(
@@ -100,6 +107,26 @@ describe("webapp", () => {
   it("lays the state over the picture", async () => {
     await vi.waitFor(() => expect(el("state").textContent).toBe("idle"));
     expect(el("state").parentElement!.contains(el("video"))).toBe(true);
+  });
+
+  it("takes day or night from the boat and colours the state", async () => {
+    await vi.waitFor(() =>
+      expect(document.documentElement.dataset.mode).toBe("night"),
+    );
+    expect(el("view").className).toBe("panel theme-offline"); // idle
+  });
+
+  it("says so, in neutral, when the data stops coming", async () => {
+    down = true;
+    await vi.waitFor(() => expect(el("offline").hidden).toBe(false), {
+      timeout: 3000,
+    });
+    expect(el("offline").textContent).toContain("plugin is not running");
+    expect(el("state").textContent).toBe("-");
+    down = false;
+    await vi.waitFor(() => expect(el("offline").hidden).toBe(true), {
+      timeout: 4000,
+    });
   });
 
   it("tracks the chosen target with automatic zoom", async () => {
@@ -157,7 +184,10 @@ describe("webapp", () => {
     el("check").click();
     await vi.waitFor(() => expect(apply.disabled).toBe(false));
     expect(el("calibration").textContent).toContain("12.3");
+    const confirm = vi.fn(() => true);
+    vi.stubGlobal("confirm", confirm);
     apply.click();
+    expect(confirm).toHaveBeenCalled();
     await vi.waitFor(() => expect(apply.disabled).toBe(true));
     expect(el("calibration").textContent).toContain("Applied");
   });

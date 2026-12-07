@@ -1,39 +1,46 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-mode="day">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#080a0c" />
     <title>Camera Tracker</title>
+    <link rel="icon" href="icon.png" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <header>
+    <header class="band">
       <h1>Camera Tracker</h1>
       <nav id="cameras" aria-label="Cameras"></nav>
+      <span id="age"></span>
+      <span id="link" class="theme-offline">Connecting</span>
+      <span id="clock"></span>
     </header>
+    <noscript><p>This page needs JavaScript.</p></noscript>
+    <p id="offline" class="panel theme-offline" role="alert" hidden></p>
     <p id="message" role="status"></p>
     <main hidden>
-      <section>
+      <section id="view" class="panel theme-offline">
         <div class="picture">
           <img id="video" alt="Live picture from the camera" />
           <output id="state" aria-label="State">–</output>
         </div>
         <dl id="readout">
           <dt>Target</dt>
-          <dd id="target">–</dd>
+          <dd id="target">-</dd>
           <dt>Bearing</dt>
-          <dd id="bearing">–</dd>
+          <dd id="bearing">-</dd>
           <dt>Range</dt>
-          <dd id="range">–</dd>
+          <dd id="range">-</dd>
           <dt>Pan / tilt / zoom</dt>
-          <dd id="aim">–</dd>
+          <dd id="aim">-</dd>
         </dl>
-        <div class="row">
+        <div class="row" data-write>
           <button id="stop" class="primary">Stop</button>
           <button id="home">Home</button>
         </div>
-        <div class="row">
-          <label
+        <div class="row" data-write>
+          <label class="toggle"
             ><input type="checkbox" id="autozoom" checked /> Auto zoom</label
           >
           <input
@@ -48,7 +55,7 @@
           />
         </div>
       </section>
-      <section>
+      <section class="panel theme-teal">
         <h2>Targets</h2>
         <ul id="targets"></ul>
         <details id="waypointbox">
@@ -58,22 +65,25 @@
         <details>
           <summary>Track a position</summary>
           <div class="row">
+            <!-- type=number: phone keypads for decimals have no minus key. -->
             <input
+              type="number"
+              step="any"
               id="lat"
-              inputmode="decimal"
               placeholder="Latitude"
               aria-label="Latitude"
             />
             <input
+              type="number"
+              step="any"
               id="lon"
-              inputmode="decimal"
               placeholder="Longitude"
               aria-label="Longitude"
             />
-            <button id="trackpos">Track</button>
+            <button id="trackpos" data-write>Track</button>
           </div>
         </details>
-        <details>
+        <details data-write>
           <summary>Move by hand</summary>
           <div class="pad">
             <button data-jog="up" aria-label="Tilt up">▲</button>
@@ -101,14 +111,16 @@
           </p>
           <div class="row">
             <input
+              type="number"
+              step="any"
               id="marklat"
-              inputmode="decimal"
               placeholder="Latitude"
               aria-label="Mark latitude"
             />
             <input
+              type="number"
+              step="any"
               id="marklon"
-              inputmode="decimal"
               placeholder="Longitude"
               aria-label="Mark longitude"
             />

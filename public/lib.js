@@ -1,13 +1,62 @@
-// Pure helpers for the webapp and the Freeboard panel.
+// Pure helpers and the server calls shared by the webapp and the Freeboard panel.
+// Chromium 69 (Navico displays) is the floor: no ?. or ??, no top-level await.
 
 export const API = "/plugins/signalk-camera-tracker";
 
-const NM = 1852;
+/** An arithmetic formula over `value`, parsed by hand: never evaluated as code. */
+export function parseFormula(formula) {
+  const tokens = String(formula).match(
+    /\d+(\.\d+)?([eE][+-]?\d+)?|value|[-+*/^()]|\S/g,
+  );
+  if (!tokens) return undefined;
+  let at = 0;
+  const take = (t) => (tokens[at] === t ? (at++, true) : false);
 
-export function formatRange(metres) {
-  return metres < NM
+  function binary(next, operators) {
+    let left = next();
+    while (left && operators[tokens[at]]) {
+      const op = operators[tokens[at++]];
+      const a = left;
+      const b = next();
+      left = b && ((v) => op(a(v), b(v)));
+    }
+    return left;
+  }
+  const sum = () =>
+    binary(product, { "+": (a, b) => a + b, "-": (a, b) => a - b });
+  const product = () =>
+    binary(power, { "*": (a, b) => a * b, "/": (a, b) => a / b });
+  const power = () => binary(unary, { "^": (a, b) => Math.pow(a, b) });
+  function unary() {
+    if (take("-")) {
+      const a = unary();
+      return a && ((v) => -a(v));
+    }
+    if (take("(")) {
+      const inner = sum();
+      return take(")") ? inner : undefined;
+    }
+    const t = tokens[at++];
+    if (t === "value") return (v) => v;
+    return t !== undefined && /^\d/.test(t) ? () => Number(t) : undefined;
+  }
+
+  const result = sum();
+  return at === tokens.length ? result : undefined;
+}
+
+const three = (n) => String(Number(n.toPrecision(3)));
+
+/** A distance in the server's display unit, or in metres and kilometres. */
+export function formatRange(metres, units) {
+  if (!Number.isFinite(metres)) return "-";
+  if (units && units.formula && units.formula !== "value" && units.symbol) {
+    const convert = parseFormula(units.formula);
+    if (convert) return `${three(convert(metres))} ${units.symbol}`;
+  }
+  return metres < 1000
     ? `${Math.round(metres)} m`
-    : `${(metres / NM).toFixed(2)} nm`;
+    : `${three(metres / 1000)} km`;
 }
 
 export function formatBearing(radians) {
@@ -18,6 +67,38 @@ export function formatBearing(radians) {
 export function formatAge(ms) {
   const s = Math.round(ms / 1000);
   return s < 90 ? `${s} s` : `${Math.round(s / 60)} min`;
+}
+
+/**
+ * Ship's time without a zone when environment.time.timezoneOffset ((-)hhmm) is
+ * known, otherwise UTC with Z. Never the browser's own time zone.
+ */
+export function formatClock(ms, offset) {
+  const n = Number(offset);
+  const known = offset !== null && offset !== "" && Number.isFinite(n);
+  const minutes = known
+    ? (n < 0 ? -1 : 1) *
+      (Math.floor(Math.abs(n) / 100) * 60 + (Math.abs(n) % 100))
+    : 0;
+  const text = new Date(ms + minutes * 60000).toISOString().slice(11, 16);
+  return known ? text : `${text}Z`;
+}
+
+/** Reconnect delay: 1 s doubling to 60 s, with up to 20 % jitter. */
+export function backoffDelay(attempt, random) {
+  return Math.min(60000, 1000 * Math.pow(2, attempt)) * (1 + 0.2 * random);
+}
+
+/** Colour class of a session. Idle or unreachable is neutral, never green. */
+export function themeFor(state) {
+  const themes = {
+    tracking: "theme-green",
+    acquiring: "theme-teal",
+    "out-of-range": "theme-orange",
+    lost: "theme-orange",
+    error: "theme-red",
+  };
+  return themes[state] || "theme-offline";
 }
 
 // Pan velocity is in the camera's degrees, so on a camera whose pan runs
@@ -45,22 +126,45 @@ export function parseLatLon(latText, lonText) {
     : undefined;
 }
 
-export const positionTarget = (position, name) => ({
-  kind: "position",
-  position,
-  ...(name && { name }),
-});
+export const positionTarget = (position, name) =>
+  Object.assign({ kind: "position", position }, name ? { name } : {});
 
 /** Signal K waypoint resources (GeoJSON points) as a list sorted by name. */
 export function waypointList(resources) {
-  return Object.values(resources ?? {})
+  return Object.values(resources || {})
     .flatMap((w) => {
-      const [longitude, latitude] = w?.feature?.geometry?.coordinates ?? [];
+      const point = w && w.feature && w.feature.geometry;
+      const [longitude, latitude] = (point && point.coordinates) || [];
       return Number.isFinite(latitude) && Number.isFinite(longitude)
         ? [{ name: w.name || "Waypoint", latitude, longitude }]
         : [];
     })
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Keep a list's rows in step with the data, reusing the nodes so focus and
+ * scroll position survive an update.
+ */
+export function updateList(list, items, keyOf, create, update) {
+  const old = new Map();
+  for (const node of Array.from(list.children)) {
+    old.set(node.dataset.key, node);
+  }
+  items.forEach((item, index) => {
+    const key = keyOf(item);
+    let node = old.get(key);
+    if (node) old.delete(key);
+    else {
+      node = create(item);
+      node.dataset.key = key;
+    }
+    update(node, item);
+    if (list.children[index] !== node) {
+      list.insertBefore(node, list.children[index] || null);
+    }
+  });
+  old.forEach((node) => node.remove());
 }
 
 export async function loadWaypoints() {
@@ -71,25 +175,41 @@ export async function loadWaypoints() {
   return waypointList(await res.json());
 }
 
+/** A value under vessels.self, or undefined when it cannot be read. */
+export async function selfValue(path) {
+  try {
+    const res = await fetch(`/signalk/v1/api/vessels/self/${path}`, {
+      credentials: "same-origin",
+    });
+    return res.ok ? await res.json() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Day or night from environment.mode; anything but "night" is day. */
+export async function applyMode(root) {
+  const mode = await selfValue("environment/mode");
+  root.dataset.mode = mode && mode.value === "night" ? "night" : "day";
+}
+
 // Request helper: JSON in and out, with the server's message on failure.
 export async function api(path, body) {
-  const init =
-    body === undefined
-      ? {}
-      : {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        };
-  const res = await fetch(`${API}${path}`, {
-    credentials: "same-origin",
-    ...init,
-  });
+  const init = { credentials: "same-origin" };
+  if (body !== undefined) {
+    init.method = "POST";
+    init.headers = { "Content-Type": "application/json" };
+    init.body = JSON.stringify(body);
+  }
+  const res = await fetch(`${API}${path}`, init);
+  const fail = (message) =>
+    Object.assign(new Error(message), { status: res.status });
   if (res.status === 401 || res.status === 403) {
-    throw new Error("Not allowed: log in to Signal K with enough rights.");
+    throw fail("Not allowed: log in to Signal K with enough rights.");
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok)
-    throw new Error(data.message ?? `Request failed (${res.status})`);
+  if (!res.ok) {
+    throw fail(data.message || `Request failed (${res.status})`);
+  }
   return data;
 }

@@ -8,4 +8,6 @@
 - Per-camera zoom calibration in Plugin Config
 - Waypoints as targets in the webapp, a range limit for the target list and an off switch per camera
 - A session says when roll and pitch are not being corrected
+- Console-style webapp and Freeboard panel: day and night from `environment.mode`, state colours, offline notice, ranges in the server's units
+- Magnetic heading is used when true heading lags behind it
 - Freeboard-SK plotter extension with a field-of-view overlay

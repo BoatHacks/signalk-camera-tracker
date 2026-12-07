@@ -44,6 +44,30 @@ describe("PoseSource", () => {
     expect(r.ok && r.pose.heading).toBeCloseTo(rad(82), 9);
   });
 
+  it("takes magnetic heading when it is clearly newer than true", () => {
+    // A derived true heading can carry the timestamp of an older input.
+    const nav = {
+      position: leaf(POS),
+      headingTrue: leaf(rad(90), 4),
+      headingMagnetic: leaf(rad(80), 0),
+      magneticVariation: leaf(rad(2), 12),
+    };
+    const newer = source(nav).read(NOW);
+    expect(newer.ok && newer.info.headingSource).toBe("magnetic");
+    expect(newer.ok && newer.pose.heading).toBeCloseTo(rad(82), 9);
+    const close = source({ ...nav, headingTrue: leaf(rad(90), 1) }).read(NOW);
+    expect(close.ok && close.info.headingSource).toBe("true");
+  });
+
+  it("keeps true heading when there is no variation to correct magnetic", () => {
+    const r = source({
+      position: leaf(POS),
+      headingTrue: leaf(rad(90), 4),
+      headingMagnetic: leaf(rad(80), 0),
+    }).read(NOW);
+    expect(r.ok && r.info.headingSource).toBe("true");
+  });
+
   it("wraps the heading into [0, 2pi)", () => {
     const r = source({
       position: leaf(POS),

@@ -18,6 +18,8 @@ A Signal K server plugin that keeps boat-mounted pan-tilt-zoom (PTZ) cameras poi
 - **Freeboard-SK extension**: panel, "Point camera here" on vessels and chart points, and a field-of-view overlay (needs a Freeboard-SK that supports [plotter extensions](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md); not yet tried in one)
 - Returns to a home preset when the target stays lost
 
+The webapp and the Freeboard panel are written for Chromium 69 (Navico and B&G displays) and newer; they have not been tried on such a display.
+
 ## Setup
 
 1. Add the camera under **Server → Plugin Config → Camera Tracker**: an id, the backend, the address and a camera account. Use an account with PTZ rights only, if the camera allows it. The password is stored in the plugin's configuration file in plain text.

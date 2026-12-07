@@ -1,18 +1,19 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-mode="day">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#080a0c" />
     <title>Camera Tracker</title>
     <link rel="stylesheet" href="../style.css" />
   </head>
   <body>
-    <div class="row">
+    <div class="row" data-write>
       <select id="camera" aria-label="Camera"></select>
       <button id="stop" class="primary">Stop</button>
       <button id="home">Home</button>
     </div>
-    <p id="status" role="status"></p>
+    <p id="status" class="panel theme-offline" role="status">-</p>
     <p id="message" role="alert"></p>
     <ul id="targets"></ul>
     <p>

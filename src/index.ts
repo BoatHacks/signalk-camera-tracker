@@ -46,6 +46,7 @@ export interface App extends DataApi, ResourceProviderHost {
     handler: ActionHandler,
   ): void;
   getDataDirPath(): string;
+  setDefaultMetadata?(path: string, meta: object): Promise<void>;
   savePluginOptions?(options: object, done: (error?: unknown) => void): void;
 }
 
@@ -116,6 +117,22 @@ export default function plugin(app: App): Plugin {
     }
   }
 
+  /** Units of the published values, so clients can show the user's own. */
+  function describePaths(id: string): void {
+    const angle = { units: "rad", displayUnits: { category: "angle" } };
+    const meta = {
+      pan: angle,
+      tilt: angle,
+      bearing: angle,
+      range: { units: "m", displayUnits: { category: "distance" } },
+    };
+    for (const [name, value] of Object.entries(meta)) {
+      app
+        .setDefaultMetadata?.(`sensors.cameraTracker.${id}.${name}`, value)
+        .catch((e: unknown) => app.debug(`metadata: ${String(e)}`));
+    }
+  }
+
   /** Write a calibrated pan zero back into the saved plugin configuration. */
   function saveMounting(config: object, camera: CameraConfig): void {
     const cameras = (config as { cameras?: unknown }).cameras;
@@ -175,7 +192,10 @@ export default function plugin(app: App): Plugin {
         store: fileStore(app),
         saveMounting: (camera) => saveMounting(config, camera),
       });
-      for (const camera of settings.cameras) registerPuts(camera.id);
+      for (const camera of settings.cameras) {
+        registerPuts(camera.id);
+        describePaths(camera.id);
+      }
       status();
       registerPlotterExtension(app, VERSION, () => manager !== undefined);
       void manager.resume();

@@ -3,7 +3,7 @@ import { api } from "../lib.js";
 import { connect } from "./bus.js";
 import { overlayData } from "./geo.js";
 
-const client = await connect();
+let client;
 
 async function ownPosition() {
   const res = await fetch("/signalk/v1/api/vessels/self/navigation/position", {
@@ -36,4 +36,8 @@ async function loop() {
   setTimeout(loop, 1000);
 }
 
-if (client.has("overlays.data")) void loop();
+async function start() {
+  client = await connect();
+  if (client.has("overlays.data")) void loop();
+}
+void start();

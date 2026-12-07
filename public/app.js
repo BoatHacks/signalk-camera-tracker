@@ -3,23 +3,33 @@
 import {
   API,
   api,
+  applyMode,
+  backoffDelay,
   formatAge,
   formatBearing,
+  formatClock,
   formatRange,
   jogVector,
   loadWaypoints,
   parseLatLon,
   positionTarget,
+  selfValue,
+  themeFor,
+  updateList,
 } from "./lib.js";
 
 const $ = (id) => document.getElementById(id);
 let cameras = [];
 let selected;
 let jogTimer;
+let rangeUnits;
+let clockOffset;
+let updatedAt;
+let failures = 0;
 
-function say(text) {
+const say = (text) => {
   $("message").textContent = text;
-}
+};
 
 async function attempt(action) {
   try {
@@ -30,18 +40,30 @@ async function attempt(action) {
   }
 }
 
+/** A request that moves the camera; read-only users lose the controls. */
+async function control(busy, action) {
+  say(busy);
+  try {
+    await action();
+    say("");
+  } catch (e) {
+    if (e.status === 401 || e.status === 403) {
+      document.body.classList.add("readonly");
+    }
+    say(e.message);
+  }
+}
+
 const camera = () => cameras.find((c) => c.id === selected);
 const path = (action) => `/cameras/${encodeURIComponent(selected)}/${action}`;
 
-function zoomChoice() {
-  return $("autozoom").checked ? "auto" : Number($("zoom").value);
-}
+const zoomChoice = () =>
+  $("autozoom").checked ? "auto" : Number($("zoom").value);
 
-function track(target) {
-  return attempt(async () => {
+const track = (target) =>
+  control("Starting…", async () => {
     show(await api(path("track"), { target, zoom: zoomChoice() }));
   });
-}
 
 function show(session) {
   const state = session.error
@@ -51,36 +73,68 @@ function show(session) {
     session.attitude && session.attitude !== "ok"
       ? `${state} (no roll/pitch correction)`
       : state;
-  $("target").textContent = session.target?.label ?? "–";
+  $("view").className = `panel ${themeFor(session.state)}`;
+  $("target").textContent = (session.target && session.target.label) || "-";
   const aim = session.aim;
-  $("bearing").textContent = aim ? formatBearing(aim.info.bearingTrue) : "–";
-  $("range").textContent = aim ? formatRange(aim.info.range) : "–";
+  $("bearing").textContent = aim ? formatBearing(aim.info.bearingTrue) : "-";
+  $("range").textContent = aim ? formatRange(aim.info.range, rangeUnits) : "-";
   $("aim").textContent = aim
     ? `${aim.pan.toFixed(1)}° / ${aim.tilt.toFixed(1)}° / ${aim.zoom.toFixed(1)}×`
-    : "–";
+    : "-";
+}
+
+/** Unreachable data must not look current: neutral and dashes. */
+function showOffline(reason, retryMs) {
+  $("offline").hidden = false;
+  $("offline").textContent =
+    `No data: ${reason}. Next try in ${Math.round(retryMs / 1000)} s.`;
+  $("link").textContent = "Offline";
+  $("link").className = "theme-red";
+  show({ state: "offline" });
+  $("state").textContent = "-";
+}
+
+function showOnline() {
+  $("offline").hidden = true;
+  $("link").textContent = "Online";
+  $("link").className = "theme-green";
+}
+
+function chrome() {
+  const now = Date.now();
+  $("clock").textContent = formatClock(now, clockOffset);
+  $("age").textContent = updatedAt
+    ? `updated ${formatAge(now - updatedAt)} ago`
+    : "";
+}
+
+async function loadUnits() {
+  const meta = await selfValue(
+    `sensors/cameraTracker/${encodeURIComponent(selected)}/range/meta`,
+  );
+  rangeUnits = meta && meta.displayUnits;
 }
 
 function select(id) {
   selected = id;
   $("calibration").textContent = "";
   $("apply").disabled = true;
-  for (const button of $("cameras").children) {
+  for (const button of Array.from($("cameras").children)) {
     button.setAttribute("aria-pressed", String(button.dataset.id === id));
   }
   show(camera().session);
+  void loadUnits();
 }
 
 async function loadCameras() {
   cameras = await api("/cameras");
-  $("cameras").replaceChildren(
-    ...cameras.map((c) => {
-      const button = document.createElement("button");
-      button.textContent = c.name;
-      button.dataset.id = c.id;
-      button.onclick = () => select(c.id);
-      return button;
-    }),
-  );
+  for (const c of cameras) {
+    const button = document.createElement("button");
+    button.textContent = c.name;
+    button.dataset.id = c.id;
+    button.onclick = () => select(c.id);
+    $("cameras").appendChild(button);
+  }
   if (!cameras.length) {
     // Thrown rather than said: a successful action clears the message.
     throw new Error(
@@ -91,57 +145,86 @@ async function loadCameras() {
   select(cameras[0].id);
 }
 
+function row(onClick, parts) {
+  const item = document.createElement("li");
+  const button = document.createElement("button");
+  for (const tag of parts) button.appendChild(document.createElement(tag));
+  button.setAttribute("data-write", "");
+  button.onclick = onClick;
+  item.appendChild(button);
+  return item;
+}
+
+/** The one row of a list that has nothing to show. */
+function emptyRow(text) {
+  const item = document.createElement("li");
+  item.textContent = text;
+  return item;
+}
+
 async function loadTargets() {
-  const list = await api("/targets");
-  const items = list.slice(0, 40).map((t) => {
-    const item = document.createElement("li");
-    const button = document.createElement("button");
-    const name = document.createElement("strong");
-    const detail = document.createElement("span");
-    name.textContent = t.label;
-    detail.textContent = `${t.kind === "fused" ? "radar" : "AIS"} · ${formatRange(t.range)} · ${formatBearing(t.bearing)} · ${formatAge(t.ageMs)}`;
-    button.append(name, detail);
-    button.onclick = () => track({ kind: t.kind, id: t.id });
-    item.append(button);
-    return item;
-  });
-  if (!items.length) {
-    const empty = document.createElement("li");
-    empty.textContent = "No targets with a current position.";
-    items.push(empty);
-  }
-  $("targets").replaceChildren(...items);
+  const list = (await api("/targets")).slice(0, 40);
+  updateList(
+    $("targets"),
+    list.length ? list : [undefined],
+    (t) => (t ? `${t.kind}:${t.id}` : "empty"),
+    (t) =>
+      t
+        ? row(() => track({ kind: t.kind, id: t.id }), ["strong", "span"])
+        : emptyRow("No targets with a current position."),
+    (node, t) => {
+      if (!t) return;
+      node.querySelector("strong").textContent = t.label;
+      node.querySelector("span").textContent =
+        `${t.kind === "fused" ? "radar" : "AIS"} · ${formatRange(t.range, rangeUnits)} · ${formatBearing(t.bearing)} · ${formatAge(t.ageMs)}`;
+    },
+  );
 }
 
 function showWaypoints() {
   if (!$("waypointbox").open) return;
   void attempt(async () => {
-    const items = (await loadWaypoints()).map((w) => {
-      const item = document.createElement("li");
-      const button = document.createElement("button");
-      button.textContent = w.name;
-      const { latitude, longitude } = w;
-      button.onclick = () =>
-        track(positionTarget({ latitude, longitude }, w.name));
-      item.append(button);
-      return item;
-    });
-    if (!items.length) {
-      const empty = document.createElement("li");
-      empty.textContent = "No waypoints saved.";
-      items.push(empty);
+    const waypoints = await loadWaypoints();
+    const list = $("waypoints");
+    list.textContent = "";
+    for (const w of waypoints) {
+      const { name, latitude, longitude } = w;
+      const item = row(
+        () => track(positionTarget({ latitude, longitude }, name)),
+        [],
+      );
+      item.firstChild.textContent = name;
+      list.appendChild(item);
     }
-    $("waypoints").replaceChildren(...items);
+    if (!waypoints.length) list.appendChild(emptyRow("No waypoints saved."));
   });
 }
 
 /** Run a task again only after the previous run has finished. */
 function every(ms, task) {
   const run = async () => {
-    if (selected && !document.hidden) await task().catch((e) => say(e.message));
+    if (!document.hidden) await task().catch((e) => say(e.message));
     setTimeout(run, ms);
   };
   void run();
+}
+
+/** The session, polled once a second and with backoff while it fails. */
+async function poll() {
+  let wait = 1000;
+  if (selected && !document.hidden) {
+    try {
+      const session = await api(path("session"));
+      failures = 0;
+      updatedAt = Date.now();
+      showOnline();
+      show(session);
+    } catch (e) {
+      wait = backoffDelay(failures++, Math.random());
+      showOffline(e.message, wait);
+    }
+  }
+  setTimeout(poll, wait);
 }
 
 function refreshPicture() {
@@ -159,7 +242,7 @@ function refreshPicture() {
 function startJog(direction) {
   endJog(false);
   const move = () =>
-    attempt(async () => {
+    control("", async () => {
       const velocity = jogVector(
         direction,
         Number($("speed").value),
@@ -176,7 +259,7 @@ function endJog(send = true) {
   if (jogTimer === undefined) return;
   clearInterval(jogTimer);
   jogTimer = undefined;
-  if (send) void attempt(() => api(path("move"), { pan: 0, tilt: 0 }));
+  if (send) void control("", () => api(path("move"), { pan: 0, tilt: 0 }));
 }
 
 async function calibrate(apply) {
@@ -185,19 +268,21 @@ async function calibrate(apply) {
     say("Enter the mark's latitude and longitude in decimal degrees.");
     return;
   }
+  // Applying overwrites the stored mounting.
+  if (apply && !window.confirm("Replace the stored pan zero?")) return;
   await attempt(async () => {
     const r = await api(path("calibrate-offset"), { position, apply });
     $("calibration").textContent =
-      `Pan zero ${r.panZero.toFixed(1)}°, tilt off by ${r.tiltError.toFixed(1)}°, mark at ${formatRange(r.range)}.` +
+      `Pan zero ${r.panZero.toFixed(1)}°, tilt off by ${r.tiltError.toFixed(1)}°, mark at ${formatRange(r.range, rangeUnits)}.` +
       (r.applied ? " Applied." : "");
     $("apply").disabled = r.applied;
   });
 }
 
 $("stop").onclick = () =>
-  attempt(async () => show(await api(path("stop"), {})));
+  control("Stopping…", async () => show(await api(path("stop"), {})));
 $("home").onclick = () =>
-  attempt(async () => show(await api(path("home"), {})));
+  control("Going home…", async () => show(await api(path("home"), {})));
 $("autozoom").onchange = () => {
   $("zoom").disabled = $("autozoom").checked;
 };
@@ -209,7 +294,7 @@ $("trackpos").onclick = () => {
 $("waypointbox").addEventListener("toggle", showWaypoints);
 $("check").onclick = () => calibrate(false);
 $("apply").onclick = () => calibrate(true);
-for (const button of document.querySelectorAll("[data-jog]")) {
+for (const button of Array.from(document.querySelectorAll("[data-jog]"))) {
   button.addEventListener("pointerdown", () => startJog(button.dataset.jog));
   for (const type of ["pointerup", "pointerleave", "pointercancel"]) {
     button.addEventListener(type, () => endJog());
@@ -217,7 +302,18 @@ for (const button of document.querySelectorAll("[data-jog]")) {
 }
 window.addEventListener("blur", () => endJog());
 
-await attempt(loadCameras);
-every(1000, async () => show(await api(path("session"))));
-every(5000, loadTargets);
-every(700, refreshPicture);
+every(30000, async () => {
+  await applyMode(document.documentElement);
+  const offset = await selfValue("environment/time/timezoneOffset");
+  clockOffset = offset && offset.value;
+});
+every(1000, async () => chrome());
+void attempt(loadCameras).then(() => {
+  void poll();
+  every(5000, async () => {
+    if (selected) await loadTargets();
+  });
+  every(700, async () => {
+    if (selected) await refreshPicture();
+  });
+});

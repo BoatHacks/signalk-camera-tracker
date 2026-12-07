@@ -91,7 +91,8 @@ Signal K PUT handlers on `vessels.self` (names provisional):
 
 - **Webapp** (plugin-served): camera list, live video, target picker (AIS list, fused list, waypoints, typed position), track/stop/home, state and aim readout, mounting calibration. Picking on the chart is in the Freeboard overlay; settings are in Plugin Config.
 - **Freeboard-SK overlay**: through the Signal K plotter-extension mechanism (`plotterExtensions`, message bus `signalk-plotterext-bus`) — camera field-of-view cone, tracked-target highlight, line from the camera to the target, and track/stop controls. Exact mechanism to be confirmed (see §13).
-- Works on a touch MFD: large controls.
+- Works on a touch MFD: 48 px controls, Chromium 69 as the browser floor.
+- Look and behaviour follow the BoatHacks `signalk-visuals` guideline: dark in day and night (`environment.mode`), state colour on panels, never green for stale or missing data.
 
 ## 8. Persistence
 
