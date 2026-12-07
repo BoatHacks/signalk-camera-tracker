@@ -14,6 +14,7 @@ import {
   parseLatLon,
   positionTarget,
   selfValue,
+  stateText,
   themeFor,
   updateList,
 } from "./lib.js";
@@ -66,14 +67,9 @@ const track = (target) =>
   });
 
 function show(session) {
-  const state = session.error
-    ? `${session.state}: ${session.error}`
-    : session.state;
-  $("state").textContent =
-    session.attitude && session.attitude !== "ok"
-      ? `${state} (no roll/pitch correction)`
-      : state;
-  $("view").className = `panel ${themeFor(session.state)}`;
+  $("state").textContent = stateText(session);
+  $("view").className =
+    `panel ${session.collisionAlert ? "theme-red" : themeFor(session.state)}`;
   $("target").textContent = (session.target && session.target.label) || "-";
   const aim = session.aim;
   $("bearing").textContent = aim ? formatBearing(aim.info.bearingTrue) : "-";

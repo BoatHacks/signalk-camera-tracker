@@ -34,6 +34,8 @@ export interface TrackerSnapshot {
   attitude?: PoseInfo["attitude"];
   /** Why the camera is not tracking, when it is not. */
   error?: string;
+  /** A collision alert, not the user, chose the target. */
+  collisionAlert?: boolean;
   updatedAt: number;
 }
 

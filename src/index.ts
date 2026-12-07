@@ -169,12 +169,14 @@ export default function plugin(app: App): Plugin {
         app.handleMessage(PLUGIN_ID, delta),
       );
       const states = new Map<string, string>();
+      const problems = new Map<string, string>();
       const status = () => {
         const n = settings.cameras.length;
         if (n === 0) return app.setPluginStatus("No cameras configured");
         const busy = [...states.values()].filter((s) => s !== "idle").length;
+        const notes = [...problems].map(([id, p]) => `; ${id}: ${p}`).join("");
         app.setPluginStatus(
-          `${n} camera${n === 1 ? "" : "s"} configured, ${busy ? `${busy} tracking` : "idle"}`,
+          `${n} camera${n === 1 ? "" : "s"} configured, ${busy ? `${busy} tracking` : "idle"}${notes}`,
         );
       };
       manager = new SessionManager({
@@ -191,6 +193,11 @@ export default function plugin(app: App): Plugin {
         },
         store: fileStore(app),
         saveMounting: (camera) => saveMounting(config, camera),
+        onProblem: (id, message) => {
+          problems.set(id, message);
+          app.error(`${id}: ${message}`);
+          status();
+        },
       });
       for (const camera of settings.cameras) {
         registerPuts(camera.id);
@@ -198,7 +205,8 @@ export default function plugin(app: App): Plugin {
       }
       status();
       registerPlotterExtension(app, VERSION, () => manager !== undefined);
-      void manager.resume();
+      const running = manager;
+      void running.resume().then(() => running.startAlerts());
     },
 
     stop() {

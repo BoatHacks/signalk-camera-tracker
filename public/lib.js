@@ -213,3 +213,14 @@ export async function api(path, body) {
   }
   return data;
 }
+
+/** The session in one line, as shown over the picture. */
+export function stateText(session) {
+  let text = session.error
+    ? `${session.state}: ${session.error}`
+    : session.state;
+  if (session.collisionAlert) text = `COLLISION ALERT: ${text}`;
+  return session.attitude && session.attitude !== "ok"
+    ? `${text} (no roll/pitch correction)`
+    : text;
+}

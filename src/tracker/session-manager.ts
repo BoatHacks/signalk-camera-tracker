@@ -1,3 +1,4 @@
+import { AlertResponder, type UserTarget } from "../alerts/alert-responder.js";
 import { parseTrackRequest } from "../api/requests.js";
 import type { CameraDriver } from "../camera/driver.js";
 import { solvePanZero, type PanZeroSolution } from "../geometry/calibration.js";
@@ -28,6 +29,8 @@ export interface SessionManagerDeps {
   store?: SessionStore;
   /** Persist a camera whose mounting was calibrated. */
   saveMounting?: (camera: CameraConfig) => void;
+  /** Something about a camera that the user should know. */
+  onProblem?: (cameraId: string, message: string) => void;
   now?: () => number;
   autoRun?: boolean;
 }
@@ -45,6 +48,7 @@ export interface CameraSummary {
 
 /** A manual move that is not renewed within this time is stopped. */
 const JOG_TIMEOUT_MS = 1500;
+const ALERT_POLL_MS = 1000;
 
 /** A request that cannot be carried out in the current situation. */
 export class UnavailableError extends Error {}
@@ -60,17 +64,17 @@ interface Entry {
   tracker: Tracker;
 }
 
-interface Remembered {
-  ref: TargetRef;
-  zoom?: number;
-}
-
 export class SessionManager {
   private readonly entries = new Map<string, Entry>();
   private readonly targets: TargetSource;
   private readonly pose: PoseSource;
-  private readonly remembered = new Map<string, Remembered>();
+  private readonly remembered = new Map<string, UserTarget>();
   private readonly now: () => number;
+  /** Cameras whose session a collision alert started. */
+  private readonly automatic = new Set<string>();
+  private readonly alerts: AlertResponder;
+  private alertTimer?: NodeJS.Timeout;
+  private polling = false;
 
   constructor(private readonly deps: SessionManagerDeps) {
     const { settings, data } = deps;
@@ -91,12 +95,74 @@ export class SessionManager {
       });
       this.entries.set(config.id, { config, driver, tracker });
     }
+    this.alerts = new AlertResponder({
+      data,
+      settings,
+      cameras: [...this.entries.values()],
+      host: {
+        userTarget: (id) => this.remembered.get(id),
+        follow: (id, ref) => this.follow(id, ref),
+        release: (id, previous) => this.release(id, previous),
+      },
+      ...(deps.onProblem && { onProblem: deps.onProblem }),
+    });
   }
 
   private changed(snapshot: TrackerSnapshot): void {
-    // A tracker goes idle by itself when it gives up on a lost target.
-    if (snapshot.state === "idle") this.forget(snapshot.cameraId);
-    this.deps.publish(snapshot);
+    // A tracker goes idle by itself when it gives up on a lost target. After
+    // an automatic session the user's own target stays remembered.
+    if (snapshot.state === "idle" && !this.automatic.delete(snapshot.cameraId))
+      this.forget(snapshot.cameraId);
+    this.deps.publish(this.view(snapshot));
+  }
+
+  private view(snapshot: TrackerSnapshot): TrackerSnapshot {
+    return this.automatic.has(snapshot.cameraId)
+      ? { ...snapshot, collisionAlert: true }
+      : snapshot;
+  }
+
+  private async follow(id: string, ref: TargetRef): Promise<void> {
+    const entry = this.entries.get(id);
+    if (!entry) return;
+    this.endJog(entry);
+    this.automatic.add(id);
+    await entry.tracker.start(ref);
+    this.deps.publish(this.view(entry.tracker.snapshot()));
+  }
+
+  private async release(id: string, previous?: UserTarget): Promise<void> {
+    const entry = this.entries.get(id);
+    // Nothing to do if the tracker already gave up and nothing came before.
+    if (!entry || (!this.automatic.delete(id) && !previous)) return;
+    if (previous) await entry.tracker.start(previous.ref, previous.zoom);
+    else await entry.tracker.home();
+    this.deps.publish(entry.tracker.snapshot());
+  }
+
+  /** The alert a camera is responding to. */
+  alertTarget(id: string): string | undefined {
+    return this.alerts.target(id);
+  }
+
+  /** Look at the collision alerts once; startAlerts() does this on a timer. */
+  async pollAlerts(): Promise<void> {
+    if (this.polling) return;
+    this.polling = true;
+    try {
+      await this.alerts.step(this.now());
+    } finally {
+      this.polling = false;
+    }
+  }
+
+  async startAlerts(): Promise<void> {
+    await this.alerts.reset();
+    if (!this.alerts.wanted || this.deps.autoRun === false) return;
+    if (!this.entries.size) return; // disposed meanwhile
+    this.alertTimer = setInterval(() => {
+      this.pollAlerts().catch(() => undefined);
+    }, ALERT_POLL_MS);
   }
 
   private entry(id: string): Entry {
@@ -143,12 +209,13 @@ export class SessionManager {
       hasPassword: config.password !== "",
       ...(config.homePreset && { homePreset: config.homePreset }),
       mounting: config.mounting,
-      session: tracker.snapshot(),
+      session: this.view(tracker.snapshot()),
     }));
   }
 
   session(id: string): TrackerSnapshot | undefined {
-    return this.entries.get(id)?.tracker.snapshot();
+    const snapshot = this.entries.get(id)?.tracker.snapshot();
+    return snapshot && this.view(snapshot);
   }
 
   candidates(): Candidate[] {
@@ -156,7 +223,18 @@ export class SessionManager {
   }
 
   async track(id: string, ref: TargetRef, zoom?: number): Promise<void> {
+    this.entry(id);
+    this.alerts.userTookOver(id);
+    await this.begin(id, ref, zoom);
+  }
+
+  private async begin(
+    id: string,
+    ref: TargetRef,
+    zoom?: number,
+  ): Promise<void> {
     this.endJog(this.entry(id));
+    this.automatic.delete(id);
     const started = this.entry(id).tracker.start(ref, zoom);
     this.remembered.set(id, { ref, ...(zoom !== undefined && { zoom }) });
     this.persist();
@@ -170,6 +248,8 @@ export class SessionManager {
 
   async stop(id: string): Promise<void> {
     const entry = this.entry(id);
+    this.alerts.userTookOver(id);
+    this.automatic.delete(id);
     this.endJog(entry);
     this.forget(id);
     await entry.tracker.stop();
@@ -189,6 +269,7 @@ export class SessionManager {
     velocity: { pan: number; tilt: number },
   ): Promise<void> {
     const entry = this.entry(id);
+    this.alerts.userTookOver(id);
     if (entry.tracker.snapshot().state !== "idle") await this.stop(id);
     this.endJog(entry);
     if (velocity.pan === 0 && velocity.tilt === 0) {
@@ -261,12 +342,15 @@ export class SessionManager {
         target: value.target,
         zoom: value.zoom,
       });
-      if (request.ok) await this.track(id, request.ref, request.zoom);
+      if (request.ok) await this.begin(id, request.ref, request.zoom);
     }
   }
 
   /** Plugin shutdown: stop every camera, keeping what was tracked for resume. */
   dispose(): void {
+    clearInterval(this.alertTimer);
+    this.alerts.dispose();
+    this.automatic.clear();
     for (const entry of this.entries.values()) {
       const { tracker, driver } = entry;
       this.endJog(entry);

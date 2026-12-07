@@ -38,3 +38,9 @@ export function loadWaypoints(): Promise<
 export function selfValue(path: string): Promise<unknown>;
 export function applyMode(root: HTMLElement): Promise<void>;
 export function api(path: string, body?: unknown): Promise<unknown>;
+export function stateText(session: {
+  state: string;
+  error?: string;
+  attitude?: string;
+  collisionAlert?: boolean;
+}): string;

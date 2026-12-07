@@ -32,6 +32,9 @@ const ZOOM_TABLE: readonly (readonly [arg: number, zoom: number])[] = [
   [112, 3.51],
   [128, 3.95],
 ];
+/** Models whose siren has been heard to work; others are not offered one. */
+const SIREN_MODELS = new Set(["DH-SD3C405DB-GNY-A-PV"]);
+
 const ZOOM_MIN = ZOOM_TABLE[0]![1];
 const ZOOM_MAX = ZOOM_TABLE[ZOOM_TABLE.length - 1]![1];
 
@@ -98,6 +101,8 @@ export class DahuaDriver implements CameraDriver {
   private cached: CameraCaps | undefined;
   private active: Direction | undefined;
   private queue: Promise<unknown> = Promise.resolve();
+  /** Keeps a siren stop from overtaking the start before it. */
+  private sirenQueue: Promise<unknown> = Promise.resolve();
   /** Bumped by stop(): queued moves from before it are dropped. */
   private generation = 0;
 
@@ -269,6 +274,30 @@ export class DahuaDriver implements CameraDriver {
     if (res.status >= 400)
       throw new CameraError("http", `camera answered HTTP ${res.status}`);
     return { contentType: res.contentType || "image/jpeg", data: res.body };
+  }
+
+  private async get(path: string): Promise<string> {
+    const res = await this.client.request(`/cgi-bin/${path}`);
+    if (res.status >= 400)
+      throw new CameraError("http", `camera answered HTTP ${res.status}`);
+    return res.body.toString("utf8");
+  }
+
+  async hasSiren(): Promise<boolean> {
+    const kv = parseKv(await this.get("magicBox.cgi?action=getDeviceType"));
+    return SIREN_MODELS.has(kv.get("type") ?? "");
+  }
+
+  /** Plays the sound selected on the camera (its `Sound.AlarmSound`). */
+  siren(on: boolean): Promise<void> {
+    const job = async () => {
+      await this.get(
+        `coaxialControlIO.cgi?action=control&channel=1&info[0].Type=2&info[0].IO=${on ? 1 : 2}&info[0].TriggerMode=2`,
+      );
+    };
+    const run = this.sirenQueue.then(job, job);
+    this.sirenQueue = run.catch(() => undefined);
+    return run;
   }
 
   close(): void {

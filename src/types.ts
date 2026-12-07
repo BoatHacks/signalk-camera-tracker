@@ -55,6 +55,10 @@ export interface CameraConfig {
   homePreset?: string;
   /** Horizontal field of view at the widest zoom, degrees (cameras do not report it). Default 60. */
   hfovWide?: number;
+  /** Track the vessel that raises a collision alert. */
+  trackAlerts?: boolean;
+  /** Sound the siren when starting on a collision alert. */
+  siren?: boolean;
   /** Corrects the camera's zoom reading; rising in both values. */
   zoomCalibration?: ZoomPoint[];
 }
@@ -78,6 +82,9 @@ export interface PluginSettings {
   /** Targets farther away than this are not offered for picking. */
   targetListRangeMetres: number;
   resumeTracking: boolean;
+  /** Lowest collision-alert level that cameras respond to. */
+  alertLevel: "alert" | "warn" | "alarm";
+  sirenSeconds: number;
 }
 
 export type SessionState =

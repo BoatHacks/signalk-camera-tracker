@@ -112,6 +112,8 @@ One `Tracker` per camera runs the state machine of SPEC §3: `idle → acquiring
 - Handles dead zone, unreachable tilt, stale pose, lost target and the lost-to-home timeout, and publishes state changes.
 - Calibration helper: given a camera pointed at a known mark (lat/lon), solves `panZeroOffset` from the current pan reading and own pose. The mast offset is entered by hand.
 
+**Collision alerts** (`src/alerts/`): `alert-source` reads the notification tree; `alert-responder` decides, once a second, what each opted-in camera does and drives the session manager; `siren` gives every start its own end and retries the stop. The driver offers `hasSiren` and `siren` only where a camera model is known to have one.
+
 ### 2.6 API layer
 
 - Signal K PUT handlers via `app.registerPutHandler` on `vessels.self` for `sensors.cameraTracker.<id>.track|stop|home` (SPEC §6.1).
@@ -215,6 +217,7 @@ signalk-camera-tracker/
 │   ├── config.ts, types.ts, signalk.ts
 │   ├── pose/pose-source.ts
 │   ├── targets/target-source.ts
+│   ├── alerts/               # collision alerts: source, responder, siren
 │   ├── geometry/             # pure: angles, earth, aim, calibration
 │   ├── camera/               # driver interface, dahua, onvif, digest auth,
 │   │                         # SOAP, factory, zoom calibration

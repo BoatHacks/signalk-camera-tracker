@@ -59,9 +59,8 @@ Alerts is the producer to design for.
 ## Camera model gating
 
 The siren is offered only where the camera is known to have one. The driver gets two
-optional members: `identify()` (vendor and model) and `siren(on)`, with
-`caps().siren`. For now `siren` is true only on the Dahua backend with a model on a
-short list (`DH-SD3C405DB-GNY-A-PV`). On any other camera the setting does nothing
+optional members, `hasSiren()` and `siren(on)`. For now `hasSiren` is true only on the
+Dahua backend with a model on a short list (`DH-SD3C405DB-GNY-A-PV`). On any other camera the setting does nothing
 and the plugin status says why. Tracking works on every backend.
 
 Gating the other model-specific behaviour (zoom table, tilt play, movement ranges)
@@ -104,15 +103,24 @@ siren duration (3 s).
 
 ## Implementation Steps
 
-- [ ] Confirm the behaviour table and defaults with the owner
-- [ ] SPEC §3, §5, §9, §10 and ARCHITECTURE §2 updates
-- [ ] Alert source
-- [ ] Automatic/manual sessions in the session manager
-- [ ] Responder (tracking only)
-- [ ] Driver `identify` and `siren`, model gating
-- [ ] Siren in the responder
-- [ ] Config schema, published state, webapp overlay, README, CHANGELOG
+- [x] Confirm the behaviour table and defaults with the owner
+- [x] SPEC §3, §5, §9, §10 and ARCHITECTURE §2 updates
+- [x] Alert source
+- [x] Automatic/manual sessions in the session manager
+- [x] Responder (tracking only)
+- [x] Driver `hasSiren` and `siren`, model gating
+- [x] Siren in the responder
+- [x] Config schema, published state, webapp overlay, README, CHANGELOG
 - [ ] Try on a test server, then the siren on the bench
+
+## Built
+
+A user command dismisses every alert raised at that moment, not only the one being
+followed; otherwise Stop would move the camera on to the next boat.
+
+Unit-tested. On the reference camera only the model query and the siren's **off**
+command were sent. The siren has not been sounded by the plugin, and no real alert has
+reached it.
 
 ## Files to Create/Modify
 

@@ -61,5 +61,9 @@ export interface CameraDriver {
   gotoPreset(token: string): Promise<void>;
   pose(): Promise<CameraPose>;
   snapshot(): Promise<{ contentType: string; data: Buffer }>;
+  /** Whether this camera is a model known to have a siren. */
+  hasSiren?(): Promise<boolean>;
+  /** Start or stop the siren; it may sound until it is stopped. */
+  siren?(on: boolean): Promise<void>;
   close(): void;
 }

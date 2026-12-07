@@ -22,7 +22,7 @@ Ordered so each one is testable before the next relies on it: pure logic first, 
 | M10 | ✅ Webapp: camera list, target picker, video, controls                                                                           | `web/`                               | Yes                           |
 | M11 | ✅ Freeboard plotter extension: panel, FOV cone, target marker (confirm overlay support first)                                   | `src/extension/`                     | On the boat, with approval    |
 | M12 | ✅ Release: README, screenshots, changelog, npm publish                                                                          | repo root                            | No                            |
-| M13 | Collision alerts: track the alerting vessel, optional camera siren ([plan](m13-collision-alerts.md))                             | `src/alerts/`                        | Siren, with the owner present |
+| M13 | ✅ Collision alerts: track the alerting vessel, optional camera siren ([plan](m13-collision-alerts.md))                          | `src/alerts/`                        | Siren, with the owner present |
 
 ## Open questions that gate milestones (SPEC §13)
 

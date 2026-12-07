@@ -149,6 +149,21 @@ main {
   grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
   align-items: start;
 }
+/* One card for each way of steering, stacked beside the picture. */
+.cards {
+  min-width: 0;
+}
+.cards > .panel + .panel {
+  margin-top: 0.75rem;
+}
+/* A closed card is only as tall as its heading. */
+.panel.fold {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.fold details[open] {
+  padding-bottom: 0.75rem;
+}
 h2,
 summary,
 dt {

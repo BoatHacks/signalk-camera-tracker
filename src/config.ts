@@ -24,7 +24,11 @@ export const SCHEMA_DEFAULTS: PluginSettings = {
   attitudeStaleSeconds: 3,
   targetListRangeMetres: 20_000,
   resumeTracking: false,
+  alertLevel: "alarm",
+  sirenSeconds: 3,
 };
+
+const ALERT_LEVELS = ["alarm", "warn", "alert"] as const;
 
 type NumericKey = {
   [K in keyof PluginSettings]: PluginSettings[K] extends number ? K : never;
@@ -88,6 +92,11 @@ const RANGES: Record<NumericKey, { min: number; max: number; title: string }> =
       min: 500,
       max: 200_000,
       title: "List targets within this range (m)",
+    },
+    sirenSeconds: {
+      min: 1,
+      max: 10,
+      title: "Siren duration on a collision alert (s)",
     },
   };
 
@@ -226,6 +235,8 @@ function parseCamera(
     user: str(raw.user),
     password: typeof raw.password === "string" ? raw.password : "",
     mounting: parseMounting(raw.mounting),
+    trackAlerts: raw.trackAlerts === true,
+    siren: raw.siren === true,
   };
   const profile = str(raw.profile);
   if (profile) camera.profile = profile;
@@ -270,6 +281,15 @@ export function mergeSettings(raw: unknown): MergeResult {
 
   if (typeof input.resumeTracking === "boolean") {
     settings.resumeTracking = input.resumeTracking;
+  }
+
+  if (input.alertLevel !== undefined) {
+    const level = ALERT_LEVELS.find((l) => l === input.alertLevel);
+    if (level) settings.alertLevel = level;
+    else
+      warnings.push(
+        `alertLevel: not one of ${ALERT_LEVELS.join(", ")}, using ${SCHEMA_DEFAULTS.alertLevel}`,
+      );
   }
 
   if (Array.isArray(input.cameras)) {
@@ -323,6 +343,18 @@ export function buildSchema() {
               type: "boolean" as const,
               title: "Camera in use",
               default: true,
+            },
+            trackAlerts: {
+              type: "boolean" as const,
+              title: "Track the vessel that raises a collision alert",
+              default: false,
+            },
+            siren: {
+              type: "boolean" as const,
+              title: "Sound the siren on a collision alert (very loud)",
+              description:
+                "Needs tracking of collision alerts. Only on camera models known to have a siren (Dahua backend). It plays the sound selected on the camera, and is very loud even at low camera volume.",
+              default: false,
             },
             backend: {
               type: "string" as const,
@@ -427,6 +459,14 @@ export function buildSchema() {
         },
       },
       ...numbers,
+      alertLevel: {
+        type: "string" as const,
+        title: "Lowest collision-alert level that cameras respond to",
+        description:
+          "Alerts come from another plugin, such as Collision Alerts (@signalk/collision-alerts).",
+        enum: [...ALERT_LEVELS],
+        default: SCHEMA_DEFAULTS.alertLevel,
+      },
       resumeTracking: {
         type: "boolean" as const,
         title: "Resume tracking after a restart",

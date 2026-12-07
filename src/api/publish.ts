@@ -31,6 +31,7 @@ export class Publisher {
       { path: `${base}.zoom`, value: aim?.zoom ?? null },
       { path: `${base}.bearing`, value: aim?.info.bearingTrue ?? null },
       { path: `${base}.range`, value: aim?.info.range ?? null },
+      { path: `${base}.collisionAlert`, value: s.collisionAlert === true },
     ];
     this.notify(s, values);
     this.send({ updates: [{ values }] });

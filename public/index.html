@@ -55,83 +55,93 @@
           />
         </div>
       </section>
-      <section class="panel theme-teal">
-        <h2>Targets</h2>
-        <ul id="targets"></ul>
-        <details id="waypointbox">
-          <summary>Track a waypoint</summary>
-          <ul id="waypoints"></ul>
-        </details>
-        <details>
-          <summary>Track a position</summary>
-          <div class="row">
-            <!-- type=number: phone keypads for decimals have no minus key. -->
-            <input
-              type="number"
-              step="any"
-              id="lat"
-              placeholder="Latitude"
-              aria-label="Latitude"
-            />
-            <input
-              type="number"
-              step="any"
-              id="lon"
-              placeholder="Longitude"
-              aria-label="Longitude"
-            />
-            <button id="trackpos" data-write>Track</button>
-          </div>
-        </details>
-        <details data-write>
-          <summary>Move by hand</summary>
-          <div class="pad">
-            <button data-jog="up" aria-label="Tilt up">▲</button>
-            <button data-jog="left" aria-label="Pan left">◀</button>
-            <button data-jog="right" aria-label="Pan right">▶</button>
-            <button data-jog="down" aria-label="Tilt down">▼</button>
-          </div>
-          <label
-            >Speed
-            <input
-              type="range"
-              id="speed"
-              min="0.1"
-              max="1"
-              step="0.1"
-              value="0.3"
-          /></label>
-        </details>
-        <details>
-          <summary>Calibrate the mounting</summary>
-          <p>
-            Move the camera by hand until a charted mark is in the middle of the
-            picture, enter the mark's position and check the result before
-            applying it. Needs an administrator login.
-          </p>
-          <div class="row">
-            <input
-              type="number"
-              step="any"
-              id="marklat"
-              placeholder="Latitude"
-              aria-label="Mark latitude"
-            />
-            <input
-              type="number"
-              step="any"
-              id="marklon"
-              placeholder="Longitude"
-              aria-label="Mark longitude"
-            />
-          </div>
-          <div class="row">
-            <button id="check">Check</button>
-            <button id="apply" disabled>Apply</button>
-          </div>
-          <p id="calibration"></p>
-        </details>
-      </section>
+      <div class="cards">
+        <section class="panel theme-teal">
+          <h2>Track a target</h2>
+          <ul id="targets"></ul>
+        </section>
+        <section class="panel theme-teal fold">
+          <details id="waypointbox">
+            <summary>Track a waypoint</summary>
+            <ul id="waypoints"></ul>
+          </details>
+        </section>
+        <section class="panel theme-teal fold">
+          <details>
+            <summary>Track a position</summary>
+            <div class="row">
+              <!-- type=number: phone keypads for decimals have no minus key. -->
+              <input
+                type="number"
+                step="any"
+                id="lat"
+                placeholder="Latitude"
+                aria-label="Latitude"
+              />
+              <input
+                type="number"
+                step="any"
+                id="lon"
+                placeholder="Longitude"
+                aria-label="Longitude"
+              />
+              <button id="trackpos" data-write>Track</button>
+            </div>
+          </details>
+        </section>
+        <section class="panel theme-teal fold" data-write>
+          <details>
+            <summary>Move by hand</summary>
+            <div class="pad">
+              <button data-jog="up" aria-label="Tilt up">▲</button>
+              <button data-jog="left" aria-label="Pan left">◀</button>
+              <button data-jog="right" aria-label="Pan right">▶</button>
+              <button data-jog="down" aria-label="Tilt down">▼</button>
+            </div>
+            <label
+              >Speed
+              <input
+                type="range"
+                id="speed"
+                min="0.1"
+                max="1"
+                step="0.1"
+                value="0.3"
+            /></label>
+          </details>
+        </section>
+        <section class="panel theme-teal fold">
+          <details>
+            <summary>Calibrate the mounting</summary>
+            <p>
+              Move the camera by hand until a charted mark is in the middle of
+              the picture, enter the mark's position and check the result before
+              applying it. Needs an administrator login.
+            </p>
+            <div class="row">
+              <input
+                type="number"
+                step="any"
+                id="marklat"
+                placeholder="Latitude"
+                aria-label="Mark latitude"
+              />
+              <input
+                type="number"
+                step="any"
+                id="marklon"
+                placeholder="Longitude"
+                aria-label="Mark longitude"
+              />
+            </div>
+            <div class="row">
+              <button id="check">Check</button>
+              <button id="apply" disabled>Apply</button>
+            </div>
+            <p id="calibration"></p>
+          </details>
+        </section>
+      </div>
     </main>
     <script type="module" src="app.js"></script>
   </body>

@@ -55,6 +55,10 @@ A Signal K server plugin that keeps one or more boat-mounted ONVIF pan-tilt-zoom
 - any state `→ error` on camera failure; `error → previous state` after a successful reconnect.
 - any state `→ idle` on user stop, camera disable or plugin stop.
 
+### 3.3 Collision alerts
+
+A camera that responds to alerts starts a session on the alerting vessel, marked as automatic. The most urgent alert wins (level, then time to closest approach); alerts of the same level are not swapped. 30 s after it clears, the camera returns to the user's earlier target, or else goes home. A user command wins over all alerts raised at that moment, until they clear or rise. Automatic sessions are not remembered across restarts. Details: `docs/plans/m13-collision-alerts.md`.
+
 ## 4. Data Model
 
 - **Camera config**: id, name, ONVIF address, credentials reference, profile token, mounting {antenna offsets x/y (m), height above waterline (m), pan-zero offset (deg), pan direction sign}, limits (read from camera or overridden), home preset token.
@@ -68,6 +72,7 @@ A Signal K server plugin that keeps one or more boat-mounted ONVIF pan-tilt-zoom
 - AIS vessels: `vessels.*` contexts.
 - Fused sensor targets: `targets.<type>:<id>` contexts, each with `navigation.position` (timestamp, `$source`), `courseOverGroundTrue`, `speedOverGround`, optional `mmsi`, and a `sameAs` leaf whose value is e.g. `vessels.urn:mrn:imo:mmsi:244060000` (format read from signalk-target-fusion 0.3.1). A null position means the sensor lost the track. The plugin reads, but does not require, that plugin. AIS length comes from `design.length.value.overall`.
 - Manual position: a point from the chart (lat/lon) or a waypoint (the client sends the waypoint's position and name).
+- Collision alerts: `notifications.navigation.closestApproach.<target id>` on own ship, raised by another plugin; the plugin computes no CPA itself.
 - Camera: ONVIF over HTTP (device, media, PTZ services), WS-Security UsernameToken digest; or the Dahua native HTTP API (digest auth, `ptz.cgi`) where the backend is selected.
 - When an input disappears: stale target → `lost` handling above; missing attitude → pan/tilt corrected for heading only; missing heading → tracking stops with an error status.
 
@@ -84,7 +89,7 @@ Signal K PUT handlers on `vessels.self` (names provisional):
 
 ### 6.2 Events / Streaming
 
-- Signal K deltas: `sensors.cameraTracker.<cameraId>.state`, `.targetId`, `.pan`, `.tilt`, `.zoom`, `.bearing`, `.range`. Angles are radians; pan and tilt are the commanded aim in the camera's own frame; zoom is optical magnification. Values that do not apply are `null`.
+- Signal K deltas: `sensors.cameraTracker.<cameraId>.state`, `.targetId`, `.pan`, `.tilt`, `.zoom`, `.bearing`, `.range`, `.collisionAlert`. Angles are radians; pan and tilt are the commanded aim in the camera's own frame; zoom is optical magnification. Values that do not apply are `null`.
 - Notifications on `error`, `lost` and `out-of-range` using Signal K notifications.
 
 ## 7. User Interface
@@ -119,6 +124,8 @@ Global settings and their defaults (agreed 2026-12-07; all adjustable):
 | Attitude stale after          | 3 s; roll/pitch correction is dropped and the state reports it                                |
 | Resume tracking after restart | off                                                                                           |
 | Target list range             | 20 km; farther targets are not offered, but can still be tracked through the API              |
+
+Collision alerts (off until switched on): per camera "track" and "siren"; globally the lowest level that triggers (`alarm`) and the siren duration (3 s, 1 to 10 s).
 
 The dead-band and zoom fill fraction are the least certain and should be tuned against real video.
 

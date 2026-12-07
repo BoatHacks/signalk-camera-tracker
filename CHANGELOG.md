@@ -11,3 +11,5 @@
 - Console-style webapp and Freeboard panel: day and night from `environment.mode`, state colours, offline notice, ranges in the server's units
 - Magnetic heading is used when true heading lags behind it
 - Freeboard-SK plotter extension with a field-of-view overlay
+- Collision alerts: track the alerting vessel, with an optional siren on known camera models
+- Each way of steering has its own card in the webapp
