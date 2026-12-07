@@ -12,5 +12,5 @@
 - Magnetic heading is used when true heading lags behind it
 - Freeboard-SK plotter extension with a field-of-view overlay
 - Collision alerts: track the alerting vessel, with an optional siren on known camera models
-- Webapp redesign: picture and readout beside tabs for each way of steering, new top bar
+- Webapp redesign: full-width live video that each screen can switch off, readout beside tabs for each way of steering, new top bar
 - Per-camera "always follow the closest vessel", in Plugin Config and the webapp

@@ -23,13 +23,18 @@
       <noscript><p>This page needs JavaScript.</p></noscript>
       <p id="offline" class="panel theme-offline" role="alert" hidden></p>
       <p id="message" role="status"></p>
-      <nav id="cameras" class="segments" aria-label="Cameras" hidden></nav>
       <main hidden>
-        <section id="view" class="panel theme-offline">
+        <div class="toolbar">
+          <nav id="cameras" class="segments" aria-label="Cameras" hidden></nav>
+          <button id="showvideo" aria-pressed="true">Live video</button>
+        </div>
+        <section id="videocard" class="panel theme-offline">
           <div class="picture">
             <img id="video" alt="Live picture from the camera" />
             <output id="state" aria-label="State">–</output>
           </div>
+        </section>
+        <section id="view" class="panel theme-offline">
           <dl id="readout">
             <div class="wide">
               <dt>Target</dt>

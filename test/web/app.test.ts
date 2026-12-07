@@ -172,6 +172,16 @@ describe("webapp", () => {
     expect(el("cameras").hidden).toBe(true);
   });
 
+  it("can drop the picture, keeping the state, and remembers it", () => {
+    el("showvideo").click();
+    expect(el("videocard").hidden).toBe(true);
+    expect(el("state").parentElement).toBe(el("view"));
+    expect(localStorage.getItem("cameraTracker.video")).toBe("off");
+    el("showvideo").click();
+    expect(el("videocard").hidden).toBe(false);
+    expect(el("state").parentElement!.contains(el("video"))).toBe(true);
+  });
+
   it("stops and homes", async () => {
     el("stop").click();
     el("home").click();

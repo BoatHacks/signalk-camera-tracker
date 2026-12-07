@@ -71,8 +71,8 @@ const track = (target) =>
 function show(session) {
   $("state").textContent = stateText(session);
   $("followclosest").checked = session.followClosest === true;
-  $("view").className =
-    `panel ${session.collisionAlert ? "theme-red" : themeFor(session.state)}`;
+  const theme = session.collisionAlert ? "theme-red" : themeFor(session.state);
+  $("view").className = $("videocard").className = `panel ${theme}`;
   $("target").textContent = (session.target && session.target.label) || "-";
   const aim = session.aim;
   $("bearing").textContent = aim ? formatBearing(aim.info.bearingTrue) : "-";
@@ -242,6 +242,41 @@ async function poll() {
   setTimeout(poll, wait);
 }
 
+/** A preference of this screen: a control panel may not want the picture. */
+const VIDEO_KEY = "cameraTracker.video";
+let videoShown = true;
+
+function showVideo(shown) {
+  videoShown = shown;
+  $("showvideo").setAttribute("aria-pressed", String(shown));
+  $("videocard").hidden = !shown;
+  // The state belongs over the picture, or else on top of the readout.
+  if (shown) {
+    // A frame from before it was hidden must not pass as live.
+    $("video").removeAttribute("src");
+    document.querySelector(".picture").appendChild($("state"));
+  } else {
+    $("view").insertBefore($("state"), $("view").firstChild);
+  }
+}
+
+function storedVideo() {
+  try {
+    return window.localStorage.getItem(VIDEO_KEY) !== "off";
+  } catch {
+    return true; // storage blocked
+  }
+}
+
+function toggleVideo() {
+  showVideo(!videoShown);
+  try {
+    window.localStorage.setItem(VIDEO_KEY, videoShown ? "on" : "off");
+  } catch {
+    // Not remembered, still switched.
+  }
+}
+
 function refreshPicture() {
   return new Promise((resolve) => {
     const image = new Image();
@@ -312,6 +347,8 @@ $("trackpos").onclick = () => {
   if (position) void track(positionTarget(position));
   else say("Enter latitude and longitude in decimal degrees.");
 };
+showVideo(storedVideo());
+$("showvideo").onclick = toggleVideo;
 for (const tab of TABS) $(`tab-${tab}`).onclick = () => selectTab(tab);
 $("check").onclick = () => calibrate(false);
 $("apply").onclick = () => calibrate(true);
@@ -335,6 +372,7 @@ void attempt(loadCameras).then(() => {
     if (selected) await loadTargets();
   });
   every(700, async () => {
-    if (selected) await refreshPicture();
+    // No snapshots while hidden: they load the camera and the link.
+    if (selected && videoShown) await refreshPicture();
   });
 });
