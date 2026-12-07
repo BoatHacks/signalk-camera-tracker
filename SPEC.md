@@ -5,17 +5,20 @@
 ## 1. Introduction
 
 ### 1.1 Purpose
+
 A Signal K server plugin that keeps one or more boat-mounted ONVIF pan-tilt-zoom (PTZ) cameras pointed at a chosen target: an AIS vessel, a radar/MARPA target, or an arbitrary position picked on the chart. The camera follows the target while the own boat moves, turns, rolls and pitches. A Freeboard-SK chart overlay shows each camera's field of view and the tracked target, and lets the user pick targets and start or stop tracking.
 
 ### 1.2 Background
+
 - Existing plugins cover parts of this but not the whole (checked on npm, 2026-12-06):
   - `signalk-onvif-camera` (MIT): ONVIF discovery, PTZ webapp and a PUT API. Continuous moves only.
-  - `signalk-onvif-followme` (Apache-2.0): steers a *shore-mounted* camera to follow *own* vessel inside chart zones, using calibration against waypoints. Fixed mount, one tracked subject.
+  - `signalk-onvif-followme` (Apache-2.0): steers a _shore-mounted_ camera to follow _own_ vessel inside chart zones, using calibration against waypoints. Fixed mount, one tracked subject.
   - `signalk-target-fusion` (Apache-2.0): links radar/camera targets (`targets.<type>:<id>`) to AIS vessels with `sameAs`, so each boat appears once.
-- Nothing existing tracks *another* vessel from a *moving* boat-mounted camera or compensates for own heading and attitude.
-- Reference camera: Dahua DH-SD3C405DB-GNY-A-PV, tested over ONVIF on 2026-12-06: absolute move, continuous move, presets and the speed argument work. ONVIF `GetStatus` appeared to return the *commanded* position while moving, and the SOAP server stalled under polling during motion (11 timeouts, calls up to 7.6 s). The native Dahua HTTP API gave true position feedback.
+- Nothing existing tracks _another_ vessel from a _moving_ boat-mounted camera or compensates for own heading and attitude.
+- Reference camera: Dahua DH-SD3C405DB-GNY-A-PV, tested over ONVIF on 2026-12-06: absolute move, continuous move, presets and the speed argument work. ONVIF `GetStatus` appeared to return the _commanded_ position while moving, and the SOAP server stalled under polling during motion (11 timeouts, calls up to 7.6 s). The native Dahua HTTP API gave true position feedback.
 
 ### 1.3 Terminology
+
 - **Target**: the thing being tracked. Kinds: AIS vessel, fused target (radar/MARPA, possibly linked to AIS), fixed position.
 - **Camera**: one configured ONVIF PTZ device with a mounting definition.
 - **Mounting**: where the camera sits in the boat frame (offset from the GPS antenna, height above water, pan-zero heading offset relative to the bow).
@@ -24,6 +27,7 @@ A Signal K server plugin that keeps one or more boat-mounted ONVIF pan-tilt-zoom
 - **Pan dead zone**: the pan range the camera cannot reach (the Dahua SD3C405DB stops at 355°, so about 5° behind the camera).
 
 ## 2. Domain Rules
+
 - **Reference frames.** Bearing and range to the target come from own position and target position. The camera pan angle is the target's true bearing minus own true heading minus the camera's pan-zero offset, wrapped to the camera's pan range. Tilt is the depression angle below the horizon from camera height and range, corrected for own roll and pitch and for the camera's pan angle relative to the bow.
 - **Camera feedback.** A tracking loop needs real position feedback. The camera backend must say whether it provides it; without it the loop runs open-loop from the commanded position.
 - **Camera limits.** Pan range, tilt range and speed come from the camera, not from constants in the plugin. The Dahua reference unit has pan 0-355°, tilt -15° to 90°, about 29°/s pan, about 20°/s tilt (slower when both axes move).
@@ -34,6 +38,7 @@ A Signal K server plugin that keeps one or more boat-mounted ONVIF pan-tilt-zoom
 ## 3. State / Lifecycle Model
 
 ### 3.1 State Definitions (per track session)
+
 - `idle`: no target selected.
 - `acquiring`: target selected, camera slewing to the first aim.
 - `tracking`: camera following within tolerance.
@@ -42,6 +47,7 @@ A Signal K server plugin that keeps one or more boat-mounted ONVIF pan-tilt-zoom
 - `error`: camera unreachable or commands failing.
 
 ### 3.2 Transitions
+
 - `idle → acquiring` on user select or API call.
 - `acquiring → tracking` when the camera is within tolerance of the aim.
 - `tracking ↔ out-of-range` as reachability changes; auto-resume when reachable again.
@@ -50,12 +56,14 @@ A Signal K server plugin that keeps one or more boat-mounted ONVIF pan-tilt-zoom
 - any state `→ idle` on user stop, camera disable or plugin stop.
 
 ## 4. Data Model
+
 - **Camera config**: id, name, ONVIF address, credentials reference, profile token, mounting {antenna offsets x/y (m), height above waterline (m), pan-zero offset (deg), pan direction sign}, limits (read from camera or overridden), home preset token.
 - **Target**: {kind, id (MMSI or `targets.<type>:<id>`), position, COG, SOG, length (if known), timestamp, source}. For fused targets the AIS vessel linked through `sameAs` is preferred as the identity, and the freshest source supplies position.
 - **Track session**: {cameraId, target, state, lastAim, lastError, startedAt}.
 - **Aim**: {pan, tilt, zoom, speed hints, reason}.
 
 ## 5. Sources / Inputs
+
 - Own position, heading (true or magnetic with variation), COG/SOG, `navigation.attitude` (roll, pitch) from Signal K.
 - AIS vessels: `vessels.*` contexts.
 - Fused sensor targets: `targets.<type>:<id>` contexts, each with `navigation.position` (timestamp, `$source`), `courseOverGroundTrue`, `speedOverGround`, optional `mmsi`, and a `sameAs` leaf whose value is e.g. `vessels.urn:mrn:imo:mmsi:244060000` (format read from signalk-target-fusion 0.3.1). A null position means the sensor lost the track. The plugin reads, but does not require, that plugin. AIS length comes from `design.length.value.overall`.
@@ -66,49 +74,56 @@ A Signal K server plugin that keeps one or more boat-mounted ONVIF pan-tilt-zoom
 ## 6. API Specification
 
 ### 6.1 Public methods
+
 Signal K PUT handlers on `vessels.self` (names provisional):
+
 - `sensors.cameraTracker.<cameraId>.track` — value `{ "target": { "kind": "ais"|"fused"|"position", "id": "...", "position": {...} }, "zoom": "auto"|<0..1> }`.
 - `sensors.cameraTracker.<cameraId>.stop`
 - `sensors.cameraTracker.<cameraId>.home`
 - Plugin REST routes under `/plugins/signalk-camera-tracker/`: `GET /cameras`, `GET /cameras/:id/session`, `GET /targets` (candidates), `POST /cameras/:id/calibrate-offset`.
 
 ### 6.2 Events / Streaming
+
 - Signal K deltas: `sensors.cameraTracker.<cameraId>.state`, `.targetId`, `.pan`, `.tilt`, `.zoom`, `.bearing`, `.range`.
 - Notifications on `error`, `lost` and `out-of-range` using Signal K notifications.
 
 ## 7. User Interface
+
 - **Webapp** (plugin-served): camera list, live video, target picker (AIS list, fused list, "pick on chart"), track/stop/home, state and aim readout, mounting calibration, settings.
 - **Freeboard-SK overlay**: through the Signal K plotter-extension mechanism (`plotterExtensions`, message bus `signalk-plotterext-bus`) — camera field-of-view cone, tracked-target highlight, line from the camera to the target, and track/stop controls. Exact mechanism to be confirmed (see §13).
 - Works on a touch MFD: large controls.
 
 ## 8. Persistence
+
 - Camera configs and mounting calibration persist in plugin config (survive restarts).
 - Active track sessions are restored after a restart only if the user enabled "resume tracking".
 - Camera passwords are stored in plugin config, not in code or in published deltas.
 
 ## 9. Configuration
+
 Per camera: backend (`onvif` | `dahua`), address, user, password, profile (ONVIF), mounting (x/y offsets, height, pan-zero offset, pan sign), home preset, backend options.
 Global settings and their defaults (agreed 2026-12-07; all adjustable):
 
-| Setting | Default |
-|---|---|
-| Control tick rate | 4 Hz |
-| Camera height | `design.airHeight` from Signal K, overridable per camera |
-| Target stale timeout | AIS 10 min (positions dead-reckoned from COG/SOG), fused targets 10 s, manual positions never |
-| Lost-to-home timeout | 60 s, to the camera's configured home preset (preset 3 on the reference Dahua) |
-| Tracking dead-band | 10% of the current horizontal field of view, minimum 0.3° |
-| Default target size | 10 m, used when AIS length is unknown |
-| Zoom fill fraction | 30% of frame width |
-| Maximum slew speed | 60% of the camera's maximum |
-| Heading stale after | 5 s; tracking stops with an error |
-| Attitude stale after | 3 s; roll/pitch correction is dropped and the state reports it |
-| Resume tracking after restart | off |
+| Setting                       | Default                                                                                       |
+| ----------------------------- | --------------------------------------------------------------------------------------------- |
+| Control tick rate             | 4 Hz                                                                                          |
+| Camera height                 | `design.airHeight` from Signal K, overridable per camera                                      |
+| Target stale timeout          | AIS 10 min (positions dead-reckoned from COG/SOG), fused targets 10 s, manual positions never |
+| Lost-to-home timeout          | 60 s, to the camera's configured home preset (preset 3 on the reference Dahua)                |
+| Tracking dead-band            | 10% of the current horizontal field of view, minimum 0.3°                                     |
+| Default target size           | 10 m, used when AIS length is unknown                                                         |
+| Zoom fill fraction            | 30% of frame width                                                                            |
+| Maximum slew speed            | 60% of the camera's maximum                                                                   |
+| Heading stale after           | 5 s; tracking stops with an error                                                             |
+| Attitude stale after          | 3 s; roll/pitch correction is dropped and the state reports it                                |
+| Resume tracking after restart | off                                                                                           |
 
 The dead-band and zoom fill fraction are the least certain and should be tuned against real video.
 
 ## 10. MVP Scope
 
 ### 10.1 MVP Features
+
 - Several PTZ cameras, each with its own mounting, through an ONVIF backend and a Dahua native backend (selected per camera).
 - Track AIS vessels, fused targets (`targets.*`) and manual positions, with extrapolation of target position.
 - Pan, tilt and zoom computed from heading, roll/pitch, range and target size (AIS length or a default).
@@ -118,6 +133,7 @@ The dead-band and zoom fill fraction are the least certain and should be tuned a
 - Reading the position and state through Signal K deltas.
 
 ### 10.2 Post-MVP / Deferred
+
 - Several simultaneous targets per camera (e.g. the camera alternating between targets).
 - Camera video analytics (the camera's own auto-tracking) as a fallback.
 - Recording or snapshots on events (CPA alarms etc.).
@@ -125,12 +141,14 @@ The dead-band and zoom fill fraction are the least certain and should be tuned a
 - Horizon overlay on the video.
 
 ## 11. References
+
 - ONVIF Core and PTZ service specifications (to be cited by version when implemented).
 - `signalk-onvif-followme` (Apache-2.0), `signalk-onvif-camera` (MIT), `signalk-target-fusion` (Apache-2.0), `signalk-plotterext-bus`.
 - Signal K specification: vessel contexts, `navigation.attitude`, PUT requests, notifications.
 - Reference measurements of the Dahua camera (limits, speeds, ONVIF mapping): see the ONVIF mapping in §12.
 
 ## 12. Design Decisions
+
 - **New plugin, reusing ideas, not code.** followme's calibration and zone logic assume a fixed shore mount and own-vessel subject; replacing them is closer to a rewrite. We read its ONVIF handling and follow-loop for ideas only. (Both are Apache-2.0, so reuse is possible later if wanted.)
 - **Two camera backends in the MVP.** ONVIF is the generic interface and works for any ONVIF PTZ camera (verified on the reference camera), but on the Dahua it gave no real position feedback and stalled during moves. A Dahua native backend gives true feedback. Both implement one internal camera-driver interface (move, stop, goto preset, read pose, report capabilities and feedback quality).
 - **Pan mapping for the reference camera** (ONVIF x = 1 − 2·pan/355, tilt y = 1 − 2·(tilt+15)/105) is camera specific and must be read from the camera's ONVIF position spaces and limits, not hardcoded.
@@ -138,6 +156,7 @@ The dead-band and zoom fill fraction are the least certain and should be tuned a
 - **Several cameras, one target each** for the MVP: keeps the control loop simple.
 
 ## 13. Open Questions
+
 - Mounting detail: where the camera sits relative to the GPS antenna, its pan-zero direction, and whether it is upright or inverted. Height defaults to `design.airHeight`, overridable per camera. Mounting calibration must work at any pan offset.
 - Aiming precision from 15 m: the horizon dip is about 0.11° and a target 1 km away is about 0.86° below horizontal, 5 km about 0.17°. Tilt resolution and boat roll/pitch therefore matter, and the 0.7-1 Hz attitude rate (above) limits how well pitch and roll can be corrected on a mast that swings with them.
 - Whether Freeboard-SK draws `overlays.data`/`overlays.image` layers (overlay support is unconfirmed).
