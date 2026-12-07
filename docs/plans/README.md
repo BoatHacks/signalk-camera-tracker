@@ -4,6 +4,8 @@ One plan per milestone or issue, copied from [plan-template.md](plan-template.md
 
 ## Suggested milestones
 
+✅ means built and covered by unit tests. It does not mean tried on hardware: each plan lists what is still unchecked.
+
 Ordered so each one is testable before the next relies on it: pure logic first, hardware last.
 
 | #   | Milestone                                                                                                                        | Mainly                               | Needs hardware?            |
