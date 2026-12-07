@@ -451,7 +451,7 @@ describe("camera errors and roll/pitch", () => {
     await t.start({ kind: "ais", id: SHIP });
     await t.tick();
     driver.commands = [];
-    driver.failNext = new CameraError("gone");
+    driver.failNext = new CameraError("timeout", "camera did not answer");
     await t.tick(); // the position read fails
     expect(t.snapshot().state).toBe("error");
     expect(driver.commands).toEqual(["stop"]);

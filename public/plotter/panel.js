@@ -24,6 +24,7 @@ function show(session) {
     session.target?.label,
     aim && formatBearing(aim.info.bearingTrue),
     aim && formatRange(aim.info.range),
+    session.attitude && session.attitude !== "ok" && "no roll/pitch correction",
   ]
     .filter(Boolean)
     .join(" · ");

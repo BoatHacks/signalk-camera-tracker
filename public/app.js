@@ -7,6 +7,7 @@ import {
   formatBearing,
   formatRange,
   jogVector,
+  loadWaypoints,
   parseLatLon,
   positionTarget,
 } from "./lib.js";
@@ -43,9 +44,13 @@ function track(target) {
 }
 
 function show(session) {
-  $("state").textContent = session.error
+  const state = session.error
     ? `${session.state}: ${session.error}`
     : session.state;
+  $("state").textContent =
+    session.attitude && session.attitude !== "ok"
+      ? `${state} (no roll/pitch correction)`
+      : state;
   $("target").textContent = session.target?.label ?? "–";
   const aim = session.aim;
   $("bearing").textContent = aim ? formatBearing(aim.info.bearingTrue) : "–";
@@ -104,6 +109,28 @@ async function loadTargets() {
     items.push(empty);
   }
   $("targets").replaceChildren(...items);
+}
+
+function showWaypoints() {
+  if (!$("waypointbox").open) return;
+  void attempt(async () => {
+    const items = (await loadWaypoints()).map((w) => {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.textContent = w.name;
+      const { latitude, longitude } = w;
+      button.onclick = () =>
+        track(positionTarget({ latitude, longitude }, w.name));
+      item.append(button);
+      return item;
+    });
+    if (!items.length) {
+      const empty = document.createElement("li");
+      empty.textContent = "No waypoints saved.";
+      items.push(empty);
+    }
+    $("waypoints").replaceChildren(...items);
+  });
 }
 
 /** Run a task again only after the previous run has finished. */
@@ -177,6 +204,7 @@ $("trackpos").onclick = () => {
   if (position) void track(positionTarget(position));
   else say("Enter latitude and longitude in decimal degrees.");
 };
+$("waypointbox").addEventListener("toggle", showWaypoints);
 $("check").onclick = () => calibrate(false);
 $("apply").onclick = () => calibrate(true);
 for (const button of document.querySelectorAll("[data-jog]")) {

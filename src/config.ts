@@ -22,6 +22,7 @@ export const SCHEMA_DEFAULTS: PluginSettings = {
   maxSlewSpeedFraction: 0.6,
   headingStaleSeconds: 5,
   attitudeStaleSeconds: 3,
+  targetListRangeMetres: 20_000,
   resumeTracking: false,
 };
 
@@ -82,6 +83,11 @@ const RANGES: Record<NumericKey, { min: number; max: number; title: string }> =
       min: 1,
       max: 60,
       title: "Roll/pitch stale after (s); correction is dropped",
+    },
+    targetListRangeMetres: {
+      min: 500,
+      max: 200_000,
+      title: "List targets within this range (m)",
     },
   };
 
@@ -183,6 +189,7 @@ function parseCamera(
     warnings.push(`${label}: not an object, ignored`);
     return null;
   }
+  if (raw.enabled === false) return null;
   const id = str(raw.id);
   if (!id) {
     warnings.push(`${label}: missing id, ignored`);
@@ -312,6 +319,11 @@ export function buildSchema() {
               title: "Camera id (letters, digits, dashes)",
             },
             name: { type: "string" as const, title: "Display name" },
+            enabled: {
+              type: "boolean" as const,
+              title: "Camera in use",
+              default: true,
+            },
             backend: {
               type: "string" as const,
               title: "Backend",

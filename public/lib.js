@@ -45,7 +45,31 @@ export function parseLatLon(latText, lonText) {
     : undefined;
 }
 
-export const positionTarget = (position) => ({ kind: "position", position });
+export const positionTarget = (position, name) => ({
+  kind: "position",
+  position,
+  ...(name && { name }),
+});
+
+/** Signal K waypoint resources (GeoJSON points) as a list sorted by name. */
+export function waypointList(resources) {
+  return Object.values(resources ?? {})
+    .flatMap((w) => {
+      const [longitude, latitude] = w?.feature?.geometry?.coordinates ?? [];
+      return Number.isFinite(latitude) && Number.isFinite(longitude)
+        ? [{ name: w.name || "Waypoint", latitude, longitude }]
+        : [];
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function loadWaypoints() {
+  const res = await fetch("/signalk/v2/api/resources/waypoints", {
+    credentials: "same-origin",
+  });
+  if (!res.ok) throw new Error(`Could not read waypoints (${res.status})`);
+  return waypointList(await res.json());
+}
 
 // Request helper: JSON in and out, with the server's message on failure.
 export async function api(path, body) {

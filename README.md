@@ -24,7 +24,8 @@ A Signal K server plugin that keeps boat-mounted pan-tilt-zoom (PTZ) cameras poi
 2. Set the **mounting**: height, position relative to the GPS antenna, pan direction and orientation.
 3. For an **ONVIF** camera, set the angles at each end of its position range. ONVIF does not report degrees; without this the camera is assumed to pan -180..180° and tilt -90..90°, and not to zoom. Measured on a Dahua DH-SD3C405DB used over ONVIF: pan 355 → 0, tilt 90 → -15, magnification at zoom 0 0.26, at full zoom 3.95. Those zoom figures are on the camera's own scale (not the lens's 5x), so the calibration table below applies to it as it stands.
 4. Optional **zoom calibration**, also in Plugin Config, for a camera whose zoom reading is not the real magnification. Take snapshots of the same object at the widest setting and at a few zoom settings; for each, enter the zoom the camera reports and the object's size in pixels divided by its size at the widest setting. The widest field of view (default 60°) is a separate setting and matters just as much. Measured once, indoors, on a Dahua DH-SD3C405DB: field of view at widest about 74° (worked out from about 29° measured at full zoom; the datasheet says 95°), and reported → measured 1.30→1.15, 1.67→1.36, 2.03→1.59, 2.40→1.85, 2.77→2.09, 3.14→2.35, 3.51→2.60, 3.95→2.90.
-5. **Calibrate the mounting** in the webapp: move the camera by hand until a charted mark is centred, enter the mark's position, check, apply (administrator login).
+5. Switch a camera off with **Camera in use** to keep its settings without the plugin touching it. If another plugin (for example `signalk-onvif-camera`) controls the same camera, use only one of the two at a time.
+6. **Calibrate the mounting** in the webapp: move the camera by hand until a charted mark is centred, enter the mark's position, check, apply (administrator login).
 
 ## API
 

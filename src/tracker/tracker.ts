@@ -6,7 +6,7 @@ import {
 } from "../camera/driver.js";
 import { angularDistance } from "../geometry/angles.js";
 import { computeAim, hfovAtZoom } from "../geometry/aim.js";
-import type { PoseSource } from "../pose/pose-source.js";
+import type { PoseInfo, PoseSource } from "../pose/pose-source.js";
 import type {
   TargetInfo,
   TargetRef,
@@ -30,6 +30,8 @@ export interface TrackerSnapshot {
   /** Horizontal field of view at the aim's zoom, degrees. */
   hfov?: number;
   pose?: CameraPose;
+  /** Whether roll and pitch are corrected for: only when "ok". */
+  attitude?: PoseInfo["attitude"];
   /** Why the camera is not tracking, when it is not. */
   error?: string;
   updatedAt: number;
@@ -91,6 +93,7 @@ export class Tracker {
   private target: TrackerSnapshot["target"];
   private aim: Aim | undefined;
   private poseSnapshot: CameraPose | undefined;
+  private attitude: TrackerSnapshot["attitude"];
   private error: string | undefined;
   private lastCommand: Command | undefined;
   private lostSince: number | undefined;
@@ -129,6 +132,7 @@ export class Tracker {
       }
     }
     if (this.poseSnapshot) s.pose = this.poseSnapshot;
+    if (this.attitude) s.attitude = this.attitude;
     if (this.error) s.error = this.error;
     return s;
   }
@@ -182,6 +186,7 @@ export class Tracker {
     this.ref = undefined;
     this.target = undefined;
     this.aim = undefined;
+    this.attitude = undefined;
     this.error = undefined;
     this.lastCommand = undefined;
     this.lostSince = undefined;
@@ -240,13 +245,15 @@ export class Tracker {
     try {
       await this.step(this.ref);
     } catch (e) {
-      if (generation === this.generation) this.fail(e);
+      if (generation === this.generation) await this.fail(e);
     } finally {
       this.ticking = false;
     }
   }
 
-  private fail(e: unknown): void {
+  private async fail(e: unknown): Promise<void> {
+    // The camera may still be carrying out the last command.
+    const commanded = this.lastCommand !== undefined;
     this.lastCommand = undefined;
     this.state = "error";
     this.error =
@@ -256,6 +263,7 @@ export class Tracker {
           ? e.message
           : "unexpected error";
     this.emit();
+    if (commanded) await this.safeStop();
   }
 
   /** Hold the camera (stop it once) in a non-tracking state. */
@@ -305,6 +313,8 @@ export class Tracker {
       return;
     }
     this.lostSince = undefined;
+    const attitudeChanged = this.attitude !== pose.info.attitude;
+    this.attitude = pose.info.attitude;
     this.target = {
       kind: target.target.kind,
       id: target.target.id,
@@ -417,7 +427,7 @@ export class Tracker {
     else if (previous === "tracking" || arrived) this.state = "tracking";
     else this.state = "acquiring";
     this.error = undefined;
-    if (commanded || this.state !== previous) this.emit();
+    if (commanded || this.state !== previous || attitudeChanged) this.emit();
   }
 
   /**
@@ -456,6 +466,7 @@ export class Tracker {
     const key = JSON.stringify({
       s: snap.state,
       e: snap.error,
+      r: snap.attitude,
       t: snap.target?.id,
       a: snap.aim && [
         snap.aim.pan.toFixed(1),

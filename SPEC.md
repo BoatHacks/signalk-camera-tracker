@@ -67,7 +67,7 @@ A Signal K server plugin that keeps one or more boat-mounted ONVIF pan-tilt-zoom
 - Own position, heading (true or magnetic with variation), COG/SOG, `navigation.attitude` (roll, pitch) from Signal K.
 - AIS vessels: `vessels.*` contexts.
 - Fused sensor targets: `targets.<type>:<id>` contexts, each with `navigation.position` (timestamp, `$source`), `courseOverGroundTrue`, `speedOverGround`, optional `mmsi`, and a `sameAs` leaf whose value is e.g. `vessels.urn:mrn:imo:mmsi:244060000` (format read from signalk-target-fusion 0.3.1). A null position means the sensor lost the track. The plugin reads, but does not require, that plugin. AIS length comes from `design.length.value.overall`.
-- Manual position: a point from the chart (lat/lon) or a waypoint.
+- Manual position: a point from the chart (lat/lon) or a waypoint (the client sends the waypoint's position and name).
 - Camera: ONVIF over HTTP (device, media, PTZ services), WS-Security UsernameToken digest; or the Dahua native HTTP API (digest auth, `ptz.cgi`) where the backend is selected.
 - When an input disappears: stale target → `lost` handling above; missing attitude → pan/tilt corrected for heading only; missing heading → tracking stops with an error status.
 
@@ -89,7 +89,7 @@ Signal K PUT handlers on `vessels.self` (names provisional):
 
 ## 7. User Interface
 
-- **Webapp** (plugin-served): camera list, live video, target picker (AIS list, fused list, "pick on chart"), track/stop/home, state and aim readout, mounting calibration, settings.
+- **Webapp** (plugin-served): camera list, live video, target picker (AIS list, fused list, waypoints, typed position), track/stop/home, state and aim readout, mounting calibration. Picking on the chart is in the Freeboard overlay; settings are in Plugin Config.
 - **Freeboard-SK overlay**: through the Signal K plotter-extension mechanism (`plotterExtensions`, message bus `signalk-plotterext-bus`) — camera field-of-view cone, tracked-target highlight, line from the camera to the target, and track/stop controls. Exact mechanism to be confirmed (see §13).
 - Works on a touch MFD: large controls.
 
@@ -101,7 +101,7 @@ Signal K PUT handlers on `vessels.self` (names provisional):
 
 ## 9. Configuration
 
-Per camera: backend (`onvif` | `dahua`), address, user, password, profile (ONVIF), mounting (x/y offsets, height, pan-zero offset, pan sign), home preset, backend options.
+Per camera: in use (default yes), backend (`onvif` | `dahua`), address, user, password, profile (ONVIF), mounting (x/y offsets, height, pan-zero offset, pan sign), home preset, backend options.
 Global settings and their defaults (agreed 2026-12-07; all adjustable):
 
 | Setting                       | Default                                                                                       |
@@ -117,6 +117,7 @@ Global settings and their defaults (agreed 2026-12-07; all adjustable):
 | Heading stale after           | 5 s; tracking stops with an error                                                             |
 | Attitude stale after          | 3 s; roll/pitch correction is dropped and the state reports it                                |
 | Resume tracking after restart | off                                                                                           |
+| Target list range             | 20 km; farther targets are not offered, but can still be tracked through the API              |
 
 The dead-band and zoom fill fraction are the least certain and should be tuned against real video.
 

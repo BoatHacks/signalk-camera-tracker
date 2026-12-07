@@ -75,6 +75,8 @@ export interface PluginSettings {
   maxSlewSpeedFraction: number;
   headingStaleSeconds: number;
   attitudeStaleSeconds: number;
+  /** Targets farther away than this are not offered for picking. */
+  targetListRangeMetres: number;
   resumeTracking: boolean;
 }
 

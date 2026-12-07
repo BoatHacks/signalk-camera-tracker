@@ -60,7 +60,7 @@ Resolves a target reference to a current `Target` (SPEC §4).
 
 - `ais`: `vessels.<urn:mrn:imo:mmsi:…>` position, COG, SOG, `design.length.value.overall`.
 - `fused`: `targets.<type>:<id>`; reads `sameAs` and, if it points at an AIS vessel, uses the AIS identity for display and the fresher position of the two. Null position = track lost.
-- `position`: a fixed lat/lon (or a waypoint reference).
+- `position`: a fixed lat/lon with an optional name. Waypoints are read by the webapp and sent as positions.
 - `targetAt(t)` extrapolates by COG/SOG (same dead-reckoning approach as signalk-target-fusion).
 - Candidate list for the UI: vessels within a configurable range, plus fused targets.
 
@@ -110,7 +110,7 @@ One `Tracker` per camera runs the state machine of SPEC §3: `idle → acquiring
 
 - A timer at `tickRate` (default 4 Hz) computes the aim and, when it has moved beyond a dead-band, sends a `moveAbsolute`. The tick does not wait for the move to finish and sends nothing new until it has. Slews longer than the driver's `maxStepDegrees` are sent in steps. Velocity control is in the driver interface but unused (SPEC §12).
 - Handles dead zone, unreachable tilt, stale pose, lost target and the lost-to-home timeout, and publishes state changes.
-- Calibration helper: given a camera pointed at a known mark (lat/lon), solves `panZeroOffset` (and optionally the mast offset) from the current pan reading and own pose.
+- Calibration helper: given a camera pointed at a known mark (lat/lon), solves `panZeroOffset` from the current pan reading and own pose. The mast offset is entered by hand.
 
 ### 2.6 API layer
 
@@ -191,7 +191,7 @@ Units inside the plugin: SI (metres, radians) where Signal K uses them; camera-f
 
 - **Signal K data model.** Reads `navigation.position|headingTrue|headingMagnetic|magneticVariation|courseOverGroundTrue|speedOverGround|attitude|rateOfTurn`, `design.airHeight`, `vessels.*`, `targets.*`. Writes the `sensors.cameraTracker.*` paths.
 - **signalk-target-fusion.** Read-only consumer of `targets.<type>:<id>` and `sameAs`. Not a hard dependency.
-- **signalk-onvif-camera.** May be installed alongside. The two plugins must not drive the same camera at once: this plugin only touches cameras in its own config, and the UI warns if another plugin's PTZ PUT paths target the same address. Live video can reuse that plugin's snapshot/MJPEG routes or go to the camera's RTSP/HTTP streams (decided at implementation).
+- **signalk-onvif-camera.** May be installed alongside. The two plugins must not drive the same camera at once. This plugin only touches cameras in its own config and does not detect the other one; the README says so. The webapp's picture comes from the camera's snapshot, proxied by this plugin.
 - **Freeboard-SK.** Through `plotterExtensions` and `signalk-plotterext-bus` (wire format `bus: plotterExt/1`, JSON-RPC 2.0).
 - **Cameras.** ONVIF device/media/PTZ services; Dahua `cgi-bin` HTTP API with digest authentication.
 - **Boat network.** The server and cameras share the boat network.
@@ -209,34 +209,22 @@ Units inside the plugin: SI (metres, radians) where Signal K uses them; camera-f
 
 ```
 signalk-camera-tracker/
-├── SPEC.md
-├── ARCHITECTURE.md
-├── package.json
-├── tsconfig.json
+├── SPEC.md, ARCHITECTURE.md, README.md
 ├── src/
-│   ├── index.ts            # plugin entry: start/stop, schema, wiring
-│   ├── types.ts
+│   ├── index.ts              # plugin entry: start/stop, PUT handlers, wiring
+│   ├── config.ts, types.ts, signalk.ts
 │   ├── pose/pose-source.ts
 │   ├── targets/target-source.ts
-│   ├── geometry/geometry.ts          # pure
-│   ├── geometry/calibration.ts       # pure
-│   ├── camera/driver.ts              # interface + capability types
-│   ├── camera/onvif-driver.ts
-│   ├── camera/onvif-soap.ts
-│   ├── camera/dahua-driver.ts
-│   ├── camera/digest-auth.ts
-│   ├── tracker/tracker.ts            # state machine + control loop
-│   ├── tracker/session-manager.ts
-│   ├── api/put-handlers.ts
-│   ├── api/routes.ts
+│   ├── geometry/             # pure: angles, earth, aim, calibration
+│   ├── camera/               # driver interface, dahua, onvif, digest auth,
+│   │                         # SOAP, factory, zoom calibration
+│   ├── tracker/              # tracker (state machine, control loop), session manager
+│   ├── api/                  # request validation, routes, deltas
 │   └── extension/plotter-extension.ts   # manifest and resource provider
-├── public/                 # webapp, panel, icon (served as is)
-├── test/
-│   ├── geometry.test.ts
-│   ├── tracker.test.ts
-│   ├── drivers/            # recorded ONVIF/Dahua fixtures
-│   └── fixtures/
-└── docs/plans/             # per-feature plans (optional workflow)
+├── public/                   # webapp and Freeboard pages (served as is)
+├── test/                     # mirrors src/; fixtures/, helpers/, hardware/
+├── scripts/                  # camera measurement scripts
+└── docs/plans/               # per-milestone plans
 ```
 
 ## 8. Deployment

@@ -23,7 +23,7 @@ import type { PluginSettings } from "../types.js";
 
 type TargetSettings = Pick<
   PluginSettings,
-  "aisStaleSeconds" | "fusedStaleSeconds"
+  "aisStaleSeconds" | "fusedStaleSeconds" | "targetListRangeMetres"
 >;
 
 export type TargetRef =
@@ -312,6 +312,8 @@ export class TargetSource {
       }
     }
 
-    return out.sort((a, b) => a.range - b.range);
+    return out
+      .filter((c) => c.range <= this.settings.targetListRangeMetres)
+      .sort((a, b) => a.range - b.range);
   }
 }
