@@ -119,7 +119,7 @@ One `Tracker` per camera runs the state machine of SPEC §3: `idle → acquiring
 
 ### 2.7 Webapp and Freeboard extension
 
-- **Webapp** in `public/` (served by Signal K): live video, camera list, target picker, track/stop/home, calibration wizard, state and aim readout. Plain TypeScript with a small bundler; no heavy framework needed.
+- **Webapp** in `public/` (served by Signal K): plain HTML, CSS and ES modules with no build step. Camera list, picture from the snapshot proxy (about 1 fps; the camera's credentials stay on the server), target list, position entry, track/stop/home, manual moves, calibration. Pure helpers in `public/lib.js` are unit-tested.
 - **Plotter extension** registered as a resource of type `plotterExtensions`. Contains a panel and buttons, and overlays through `signalk-plotterext-bus` (JSON-RPC over `postMessage`): camera FOV cone, camera-to-target line, target highlight.
   - **ASSUMPTION:** `overlays.data` is supported by the installed Freeboard version (SPEC §13). Fallback: the webapp panel shows a small chart of its own.
 
@@ -183,7 +183,7 @@ Units inside the plugin: SI (metres, radians) where Signal K uses them; camera-f
 | Plugin API | `@signalk/server-api`                                                 | Put handlers, deltas, router, resource providers                               |
 | Camera I/O | Node `fetch`/`http`                                                   | No heavy dependencies; own digest-auth and SOAP code for tight timeout control |
 | XML        | small parser (`fast-xml-parser`) or regex on a fixed set of responses | ONVIF responses are few and regular                                            |
-| Webapp     | TypeScript + Vite build to `public/`                                  | Same pattern as other BoatHacks plugins                                        |
+| Webapp     | Plain HTML and ES modules in `public/`                                | Small enough to need no framework or build                                     |
 | Tests      | Vitest                                                                | Geometry and state machine are pure; drivers use recorded fixtures             |
 | Packaging  | npm with OIDC trusted publishing                                      | Existing release workflow (plugin-release / npm-oidc-publish skills)           |
 
@@ -230,8 +230,7 @@ signalk-camera-tracker/
 │   ├── api/put-handlers.ts
 │   ├── api/routes.ts
 │   └── extension/plotter-extension.ts
-├── web/                    # webapp source (built into public/)
-├── public/                 # built UI, icon, screenshots
+├── public/                 # webapp, panel, icon (served as is)
 ├── test/
 │   ├── geometry.test.ts
 │   ├── tracker.test.ts

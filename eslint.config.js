@@ -5,7 +5,13 @@ import prettier from "eslint-config-prettier/flat";
 import globals from "globals";
 
 export default defineConfig([
-  globalIgnores(["dist", "node_modules", "public"]),
+  globalIgnores(["dist", "node_modules", "public/*.d.ts"]),
+
+  {
+    files: ["public/**/*.js"],
+    extends: [js.configs.recommended, prettier],
+    languageOptions: { globals: globals.browser },
+  },
 
   {
     files: ["*.js", "*.ts"],

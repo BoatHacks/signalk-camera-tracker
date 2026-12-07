@@ -1,0 +1,125 @@
+// @vitest-environment happy-dom
+/// <reference lib="dom" />
+import { readFileSync } from "node:fs";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+
+// Runs the real page and script against a stubbed server.
+
+const posts: { path: string; body: unknown }[] = [];
+const session = { cameraId: "mast", state: "idle", updatedAt: 0 };
+
+function reply(path: string, body: unknown): unknown {
+  if (path === "/cameras") {
+    return [{ id: "mast", name: "Mast", mounting: { panSign: -1 }, session }];
+  }
+  if (path === "/targets") {
+    return [
+      {
+        kind: "ais",
+        id: "urn:mrn:imo:mmsi:244060000",
+        label: "Sea <b>Wolf</b>",
+        range: 1000,
+        bearing: 1,
+        ageMs: 2000,
+      },
+    ];
+  }
+  if (path.endsWith("calibrate-offset")) {
+    const applied = (body as { apply: boolean }).apply;
+    return { panZero: 12.34, tiltError: 0.2, range: 900, applied };
+  }
+  if (path.endsWith("track")) return { ...session, state: "acquiring" };
+  return session;
+}
+
+const el = <T extends HTMLElement = HTMLElement>(id: string) =>
+  document.getElementById(id) as T;
+const sent = (action: string) =>
+  posts.filter((p) => p.path === `/cameras/mast/${action}`).map((p) => p.body);
+
+beforeAll(async () => {
+  const html = readFileSync("public/index.html", "utf8");
+  document.body.innerHTML = /<body>([\s\S]*)<\/body>/
+    .exec(html)![1]!
+    .replace(/<script[\s\S]*?<\/script>/g, "");
+  vi.stubGlobal("fetch", (url: string, init?: { body?: string }) => {
+    const path = url.replace("/plugins/signalk-camera-tracker", "");
+    const body: unknown = init?.body ? JSON.parse(init.body) : undefined;
+    if (body !== undefined) posts.push({ path, body });
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(reply(path, body)),
+    });
+  });
+  vi.stubGlobal(
+    "Image",
+    class {
+      onload: () => void = () => {};
+      onerror: () => void = () => {};
+      private url = "";
+      set src(value: string) {
+        this.url = value;
+        queueMicrotask(() => this.onload());
+      }
+      get src() {
+        return this.url;
+      }
+    },
+  );
+  const script = "../../public/app.js";
+  await import(script);
+  await vi.waitFor(() =>
+    expect(document.querySelector("#targets button")).not.toBeNull(),
+  );
+});
+
+describe("webapp", () => {
+  it("shows the camera, and target names as plain text", () => {
+    expect(document.querySelector("main")!.hidden).toBe(false);
+    expect(el("cameras").textContent).toBe("Mast");
+    expect(el("targets").textContent).toContain("Sea <b>Wolf</b>");
+    expect(el("targets").querySelector("b")).toBeNull();
+  });
+
+  it("tracks the chosen target with automatic zoom", async () => {
+    document.querySelector<HTMLButtonElement>("#targets button")!.click();
+    await vi.waitFor(() => expect(sent("track")).toHaveLength(1));
+    expect(sent("track")[0]).toEqual({
+      target: { kind: "ais", id: "urn:mrn:imo:mmsi:244060000" },
+      zoom: "auto",
+    });
+  });
+
+  it("stops and homes", async () => {
+    el("stop").click();
+    el("home").click();
+    await vi.waitFor(() => expect(sent("home")).toHaveLength(1));
+    expect(sent("stop")).toHaveLength(1);
+  });
+
+  it("moves while a pad button is held, then stops, honouring the pan direction", async () => {
+    const left = document.querySelector('[data-jog="left"]')!;
+    left.dispatchEvent(new Event("pointerdown"));
+    left.dispatchEvent(new Event("pointerup"));
+    left.dispatchEvent(new Event("pointerleave"));
+    await vi.waitFor(() => expect(sent("move")).toHaveLength(2));
+    expect(sent("move")).toEqual([
+      { pan: 0.3, tilt: 0 },
+      { pan: 0, tilt: 0 },
+    ]);
+  });
+
+  it("checks a calibration before offering to apply it", async () => {
+    const apply = el<HTMLButtonElement>("apply");
+    expect(apply.disabled).toBe(true);
+    el<HTMLInputElement>("marklat").value = "40.6";
+    el<HTMLInputElement>("marklon").value = "0.62";
+    el("check").click();
+    await vi.waitFor(() => expect(apply.disabled).toBe(false));
+    expect(el("calibration").textContent).toContain("12.3");
+    apply.click();
+    await vi.waitFor(() => expect(apply.disabled).toBe(true));
+    expect(el("calibration").textContent).toContain("Applied");
+  });
+});
