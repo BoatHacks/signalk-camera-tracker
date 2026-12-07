@@ -1,0 +1,10 @@
+# build output
+dist/
+node_modules/
+
+# local secrets and machine-specific settings
+.env
+*.key
+wg-*.conf
+
+.DS_Store
