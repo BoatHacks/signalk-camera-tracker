@@ -40,8 +40,9 @@ export function makeManager(
 ) {
   const ship = offsetPosition(OWN, 0, 1000);
   const alerts: Record<string, unknown> = {};
+  const others: Record<string, unknown> = {};
   const data = fakeData({
-    vessels: {
+    vessels: Object.assign(others, {
       "urn:mrn:imo:mmsi:111111111": {
         notifications: { navigation: { closestApproach: alerts } },
         navigation: {
@@ -56,8 +57,21 @@ export function makeManager(
           position: leaf({ latitude: ship.lat, longitude: ship.lon }),
         },
       },
-    },
+    }),
   });
+  /** Put a vessel this far east of own ship, or take it away. */
+  const place = (id: string, metres?: number) => {
+    if (metres === undefined) {
+      delete others[id];
+      return;
+    }
+    const at = offsetPosition(OWN, 0, metres);
+    others[id] = {
+      navigation: {
+        position: leaf({ latitude: at.lat, longitude: at.lon }),
+      },
+    };
+  };
   const camera = (id: string) => ({
     id,
     backend: "dahua",
@@ -73,6 +87,7 @@ export function makeManager(
   });
   const drivers = new Map<string, FakeDriver>();
   const published: TrackerSnapshot[] = [];
+  const saved: { id: string; on: boolean }[] = [];
   const manager = new SessionManager({
     settings,
     data,
@@ -87,6 +102,7 @@ export function makeManager(
     autoRun: false,
     ...(over.store && { store: over.store }),
     ...(over.onProblem && { onProblem: over.onProblem }),
+    saveFollow: (c) => saved.push({ id: c.id, on: c.followClosest === true }),
   });
   /** Raise or change a collision alert, in the Collision Alerts shape. */
   const raise = (
@@ -103,5 +119,13 @@ export function makeManager(
   const clear = (id: string) => {
     alerts[id] = leaf({ state: "normal" });
   };
-  return { manager, drivers, published, raise, clear };
+  /** Make own position and heading current, as live sensors would. */
+  const renew = (now: number) => {
+    for (const path of ["navigation.position", "navigation.headingTrue"]) {
+      (data.getSelfPath(path) as { timestamp: string }).timestamp = new Date(
+        now,
+      ).toISOString();
+    }
+  };
+  return { manager, drivers, published, saved, raise, clear, place, renew };
 }

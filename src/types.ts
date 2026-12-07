@@ -55,6 +55,8 @@ export interface CameraConfig {
   homePreset?: string;
   /** Horizontal field of view at the widest zoom, degrees (cameras do not report it). Default 60. */
   hfovWide?: number;
+  /** Always follow the closest vessel. */
+  followClosest?: boolean;
   /** Track the vessel that raises a collision alert. */
   trackAlerts?: boolean;
   /** Sound the siren when starting on a collision alert. */

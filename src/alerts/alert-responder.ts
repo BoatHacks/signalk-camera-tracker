@@ -79,11 +79,6 @@ export class AlertResponder {
     }
   }
 
-  /** Whether any camera responds to alerts, so that they need watching. */
-  get wanted(): boolean {
-    return [...this.states.values()].some((s) => s.config.trackAlerts);
-  }
-
   /** The alert a camera is responding to. */
   target(cameraId: string): string | undefined {
     return this.states.get(cameraId)?.active?.key;

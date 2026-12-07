@@ -112,6 +112,18 @@ export function registerRoutes(
     }),
   );
   write.post(
+    "/cameras/:id/follow-closest",
+    forCamera(async (m, id, req, res) => {
+      const enabled = isRecord(req.body) ? req.body.enabled : undefined;
+      if (typeof enabled !== "boolean") {
+        res.status(400).json({ message: "enabled must be true or false" });
+        return;
+      }
+      await m.setFollowClosest(id, enabled);
+      res.json(m.session(id));
+    }),
+  );
+  write.post(
     "/cameras/:id/stop",
     forCamera(async (m, id, _req, res) => {
       await m.stop(id);

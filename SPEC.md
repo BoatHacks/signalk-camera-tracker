@@ -55,7 +55,11 @@ A Signal K server plugin that keeps one or more boat-mounted ONVIF pan-tilt-zoom
 - any state `→ error` on camera failure; `error → previous state` after a successful reconnect.
 - any state `→ idle` on user stop, camera disable or plugin stop.
 
-### 3.3 Collision alerts
+### 3.3 Following the closest vessel
+
+A per-camera switch (Plugin Config and webapp, saved to the same setting). The camera follows the nearest listed candidate, changing only after 10 s and for one at least 20% closer, or when the followed one disappears. A user command pauses it until switched on again or restarted; a resumed target also pauses it. Switching it off stops the camera. Collision alerts take priority.
+
+### 3.4 Collision alerts
 
 A camera that responds to alerts starts a session on the alerting vessel, marked as automatic. The most urgent alert wins (level, then time to closest approach); alerts of the same level are not swapped. 30 s after it clears, the camera returns to the user's earlier target, or else goes home. A user command wins over all alerts raised at that moment, until they clear or rise. Automatic sessions are not remembered across restarts. Details: `docs/plans/m13-collision-alerts.md`.
 
@@ -85,7 +89,7 @@ Signal K PUT handlers on `vessels.self` (names provisional):
 - `sensors.cameraTracker.<cameraId>.track` — value `{ "target": { "kind": "ais"|"fused"|"position", "id": "...", "position": {...} }, "zoom": "auto"|<0..1> }`.
 - `sensors.cameraTracker.<cameraId>.stop`
 - `sensors.cameraTracker.<cameraId>.home`
-- Plugin REST routes under `/plugins/signalk-camera-tracker/`: `GET /cameras`, `GET /cameras/:id/session`, `GET /targets` (candidates), `GET /cameras/:id/snapshot`, `POST /cameras/:id/track|stop|home|move`, `POST /cameras/:id/calibrate-offset` (admin only). A manual `move` stops by itself after 1.5 s unless renewed. Reading needs read access and control needs write access, on servers that support per-route access levels; older servers keep all of them admin-only.
+- Plugin REST routes under `/plugins/signalk-camera-tracker/`: `GET /cameras`, `GET /cameras/:id/session`, `GET /targets` (candidates), `GET /cameras/:id/snapshot`, `POST /cameras/:id/track|stop|home|move|follow-closest`, `POST /cameras/:id/calibrate-offset` (admin only). A manual `move` stops by itself after 1.5 s unless renewed. Reading needs read access and control needs write access, on servers that support per-route access levels; older servers keep all of them admin-only.
 
 ### 6.2 Events / Streaming
 

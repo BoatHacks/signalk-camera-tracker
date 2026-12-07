@@ -19,7 +19,7 @@ function setup(over: Parameters<typeof makeManager>[0] = {}) {
   const after = async (seconds: number) => {
     now += seconds * 1000;
     await vi.advanceTimersByTimeAsync(seconds * 1000);
-    await made.manager.pollAlerts();
+    await made.manager.poll();
   };
   const session = () => made.manager.session("mast")!;
   return { ...made, commands, sirens, after, session };
@@ -201,7 +201,7 @@ describe("collision alerts", () => {
 
   it("switches the siren off when the plugin starts and stops", async () => {
     const t = setup();
-    await t.manager.startAlerts();
+    await t.manager.startWatching();
     expect(t.commands()).toEqual(["siren:off"]);
     t.raise(SHIP);
     await t.after(0);

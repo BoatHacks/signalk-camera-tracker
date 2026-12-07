@@ -10,6 +10,7 @@ import {
   type TargetRef,
 } from "../targets/target-source.js";
 import type { CameraConfig, Mounting, PluginSettings } from "../types.js";
+import { keyOf, nextClosest, type Followed } from "./closest.js";
 import { Tracker, type TrackerSnapshot } from "./tracker.js";
 
 // Owns one driver and one tracker per configured camera, and remembers what is
@@ -29,6 +30,8 @@ export interface SessionManagerDeps {
   store?: SessionStore;
   /** Persist a camera whose mounting was calibrated. */
   saveMounting?: (camera: CameraConfig) => void;
+  /** Persist a camera's "follow the closest vessel" switch. */
+  saveFollow?: (camera: CameraConfig) => void;
   /** Something about a camera that the user should know. */
   onProblem?: (cameraId: string, message: string) => void;
   now?: () => number;
@@ -70,8 +73,11 @@ export class SessionManager {
   private readonly pose: PoseSource;
   private readonly remembered = new Map<string, UserTarget>();
   private readonly now: () => number;
-  /** Cameras whose session a collision alert started. */
-  private readonly automatic = new Set<string>();
+  /** Cameras whose target the plugin chose, and why. */
+  private readonly automatic = new Map<string, "alert" | "closest">();
+  /** Cameras where a command of the user holds back "follow the closest". */
+  private readonly paused = new Set<string>();
+  private readonly followed = new Map<string, Followed>();
   private readonly alerts: AlertResponder;
   private alertTimer?: NodeJS.Timeout;
   private polling = false;
@@ -101,7 +107,7 @@ export class SessionManager {
       cameras: [...this.entries.values()],
       host: {
         userTarget: (id) => this.remembered.get(id),
-        follow: (id, ref) => this.follow(id, ref),
+        follow: (id, ref) => this.follow(id, ref, "alert"),
         release: (id, previous) => this.release(id, previous),
       },
       ...(deps.onProblem && { onProblem: deps.onProblem }),
@@ -117,16 +123,30 @@ export class SessionManager {
   }
 
   private view(snapshot: TrackerSnapshot): TrackerSnapshot {
-    return this.automatic.has(snapshot.cameraId)
-      ? { ...snapshot, collisionAlert: true }
-      : snapshot;
+    const id = snapshot.cameraId;
+    return {
+      ...snapshot,
+      ...(this.automatic.get(id) === "alert" && { collisionAlert: true }),
+      ...(this.following(id) && { followClosest: true }),
+    };
   }
 
-  private async follow(id: string, ref: TargetRef): Promise<void> {
+  private following(id: string): boolean {
+    return (
+      this.entries.get(id)?.config.followClosest === true &&
+      !this.paused.has(id)
+    );
+  }
+
+  private async follow(
+    id: string,
+    ref: TargetRef,
+    why: "alert" | "closest",
+  ): Promise<void> {
     const entry = this.entries.get(id);
     if (!entry) return;
     this.endJog(entry);
-    this.automatic.add(id);
+    this.automatic.set(id, why);
     await entry.tracker.start(ref);
     this.deps.publish(this.view(entry.tracker.snapshot()));
   }
@@ -135,8 +155,10 @@ export class SessionManager {
     const entry = this.entries.get(id);
     // Nothing to do if the tracker already gave up and nothing came before.
     if (!entry || (!this.automatic.delete(id) && !previous)) return;
+    // Following the closest vessel takes over from here by itself.
+    this.followed.delete(id);
     if (previous) await entry.tracker.start(previous.ref, previous.zoom);
-    else await entry.tracker.home();
+    else if (!this.following(id)) await entry.tracker.home();
     this.deps.publish(entry.tracker.snapshot());
   }
 
@@ -145,23 +167,59 @@ export class SessionManager {
     return this.alerts.target(id);
   }
 
-  /** Look at the collision alerts once; startAlerts() does this on a timer. */
-  async pollAlerts(): Promise<void> {
+  private async followClosest(now: number): Promise<void> {
+    const ids = [...this.entries.keys()].filter(
+      (id) => this.following(id) && this.alerts.target(id) === undefined,
+    );
+    if (!ids.length) return;
+    const candidates = this.targets.listCandidates(now);
+    for (const id of ids) {
+      const current =
+        this.automatic.get(id) === "closest"
+          ? this.followed.get(id)
+          : undefined;
+      const next = nextClosest(candidates, current, now);
+      if (!next || (current && keyOf(next) === current.key)) continue;
+      this.followed.set(id, { key: keyOf(next), since: now });
+      await this.follow(id, { kind: next.kind, id: next.id }, "closest");
+    }
+  }
+
+  async setFollowClosest(id: string, enabled: boolean): Promise<void> {
+    const { config, tracker } = this.entry(id);
+    config.followClosest = enabled;
+    this.paused.delete(id);
+    this.followed.delete(id);
+    this.deps.saveFollow?.(config);
+    if (enabled) {
+      this.forget(id);
+      await this.followClosest(this.now());
+    } else if (this.automatic.get(id) === "closest") {
+      this.automatic.delete(id);
+      await tracker.stop();
+    }
+    this.deps.publish(this.view(tracker.snapshot()));
+  }
+
+  /** Choose targets by itself once; startWatching() does this on a timer. */
+  async poll(): Promise<void> {
     if (this.polling) return;
     this.polling = true;
     try {
       await this.alerts.step(this.now());
+      await this.followClosest(this.now());
     } finally {
       this.polling = false;
     }
   }
 
-  async startAlerts(): Promise<void> {
+  async startWatching(): Promise<void> {
     await this.alerts.reset();
-    if (!this.alerts.wanted || this.deps.autoRun === false) return;
-    if (!this.entries.size) return; // disposed meanwhile
+    // Runs even with nothing switched on: the webapp can switch it on.
+    if (this.deps.autoRun === false) return;
+    if (!this.entries.size) return; // no cameras, or disposed meanwhile
     this.alertTimer = setInterval(() => {
-      this.pollAlerts().catch(() => undefined);
+      this.poll().catch(() => undefined);
     }, ALERT_POLL_MS);
   }
 
@@ -224,8 +282,13 @@ export class SessionManager {
 
   async track(id: string, ref: TargetRef, zoom?: number): Promise<void> {
     this.entry(id);
-    this.alerts.userTookOver(id);
+    this.userTookOver(id);
     await this.begin(id, ref, zoom);
+  }
+
+  private userTookOver(id: string): void {
+    this.alerts.userTookOver(id);
+    if (this.entries.get(id)?.config.followClosest) this.paused.add(id);
   }
 
   private async begin(
@@ -248,7 +311,7 @@ export class SessionManager {
 
   async stop(id: string): Promise<void> {
     const entry = this.entry(id);
-    this.alerts.userTookOver(id);
+    this.userTookOver(id);
     this.automatic.delete(id);
     this.endJog(entry);
     this.forget(id);
@@ -269,7 +332,7 @@ export class SessionManager {
     velocity: { pan: number; tilt: number },
   ): Promise<void> {
     const entry = this.entry(id);
-    this.alerts.userTookOver(id);
+    this.userTookOver(id);
     if (entry.tracker.snapshot().state !== "idle") await this.stop(id);
     this.endJog(entry);
     if (velocity.pan === 0 && velocity.tilt === 0) {
@@ -342,7 +405,9 @@ export class SessionManager {
         target: value.target,
         zoom: value.zoom,
       });
-      if (request.ok) await this.begin(id, request.ref, request.zoom);
+      if (!request.ok) continue;
+      this.paused.add(id);
+      await this.begin(id, request.ref, request.zoom);
     }
   }
 

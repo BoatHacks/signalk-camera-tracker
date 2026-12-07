@@ -36,6 +36,8 @@ export interface TrackerSnapshot {
   error?: string;
   /** A collision alert, not the user, chose the target. */
   collisionAlert?: boolean;
+  /** "Follow the closest vessel" is in charge of the target. */
+  followClosest?: boolean;
   updatedAt: number;
 }
 

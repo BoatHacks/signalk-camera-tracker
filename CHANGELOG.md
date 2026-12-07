@@ -13,3 +13,4 @@
 - Freeboard-SK plotter extension with a field-of-view overlay
 - Collision alerts: track the alerting vessel, with an optional siren on known camera models
 - Each way of steering has its own card in the webapp
+- Per-camera "always follow the closest vessel", in Plugin Config and the webapp

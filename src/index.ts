@@ -15,7 +15,6 @@ import {
   SessionManager,
   type SessionStore,
 } from "./tracker/session-manager.js";
-import type { CameraConfig } from "./types.js";
 
 // Plugin entry point: configuration, wiring and the Signal K PUT handlers
 // (ARCHITECTURE.md §2.6).
@@ -133,23 +132,24 @@ export default function plugin(app: App): Plugin {
     }
   }
 
-  /** Write a calibrated pan zero back into the saved plugin configuration. */
-  function saveMounting(config: object, camera: CameraConfig): void {
+  /** Write what the webapp changed back into the saved plugin configuration. */
+  function saveCamera(
+    config: object,
+    id: string,
+    change: (saved: Record<string, unknown>) => void,
+  ): void {
     const cameras = (config as { cameras?: unknown }).cameras;
     if (!Array.isArray(cameras)) return;
     const saved = cameras.find(
       (c): c is Record<string, unknown> =>
-        isRecord(c) && typeof c.id === "string" && c.id.trim() === camera.id,
+        isRecord(c) && typeof c.id === "string" && c.id.trim() === id,
     );
     if (!saved) return;
-    saved.mounting = {
-      ...(isRecord(saved.mounting) ? saved.mounting : {}),
-      panZero: camera.mounting.panZero,
-    };
+    change(saved);
     app.savePluginOptions?.(config, (e) => {
       if (e)
         app.error(
-          `could not save the calibration: ${e instanceof Error ? e.message : "unknown error"}`,
+          `could not save the camera settings: ${e instanceof Error ? e.message : "unknown error"}`,
         );
     });
   }
@@ -192,7 +192,17 @@ export default function plugin(app: App): Plugin {
           status();
         },
         store: fileStore(app),
-        saveMounting: (camera) => saveMounting(config, camera),
+        saveMounting: (camera) =>
+          saveCamera(config, camera.id, (saved) => {
+            saved.mounting = {
+              ...(isRecord(saved.mounting) ? saved.mounting : {}),
+              panZero: camera.mounting.panZero,
+            };
+          }),
+        saveFollow: (camera) =>
+          saveCamera(config, camera.id, (saved) => {
+            saved.followClosest = camera.followClosest;
+          }),
         onProblem: (id, message) => {
           problems.set(id, message);
           app.error(`${id}: ${message}`);
@@ -206,7 +216,7 @@ export default function plugin(app: App): Plugin {
       status();
       registerPlotterExtension(app, VERSION, () => manager !== undefined);
       const running = manager;
-      void running.resume().then(() => running.startAlerts());
+      void running.resume().then(() => running.startWatching());
     },
 
     stop() {

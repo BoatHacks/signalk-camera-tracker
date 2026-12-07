@@ -68,6 +68,7 @@ const track = (target) =>
 
 function show(session) {
   $("state").textContent = stateText(session);
+  $("followclosest").checked = session.followClosest === true;
   $("view").className =
     `panel ${session.collisionAlert ? "theme-red" : themeFor(session.state)}`;
   $("target").textContent = (session.target && session.target.label) || "-";
@@ -279,6 +280,12 @@ $("stop").onclick = () =>
   control("Stopping…", async () => show(await api(path("stop"), {})));
 $("home").onclick = () =>
   control("Going home…", async () => show(await api(path("home"), {})));
+$("followclosest").onchange = () => {
+  const enabled = $("followclosest").checked;
+  void control(enabled ? "Starting…" : "Stopping…", async () => {
+    show(await api(path("follow-closest"), { enabled }));
+  });
+};
 $("autozoom").onchange = () => {
   $("zoom").disabled = $("autozoom").checked;
 };

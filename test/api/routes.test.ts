@@ -88,6 +88,15 @@ describe("routes", () => {
     expect((await setup(false).call("GET /cameras")).status).toBe(503);
   });
 
+  it("switches following the closest vessel", async () => {
+    const { access, call } = setup();
+    const route = "POST /cameras/:id/follow-closest";
+    expect(access.get(route)).toBe("readwrite");
+    const on = await call(route, "mast", { enabled: true });
+    expect(on.body).toMatchObject({ followClosest: true });
+    expect((await call(route, "mast", { enabled: "yes" })).status).toBe(400);
+  });
+
   it("jogs and calibrates, calibration being admin-only", async () => {
     const { call, access, drivers } = setup();
     expect(access.get("POST /cameras/:id/calibrate-offset")).toBe("admin");

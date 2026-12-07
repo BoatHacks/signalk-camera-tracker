@@ -235,6 +235,7 @@ function parseCamera(
     user: str(raw.user),
     password: typeof raw.password === "string" ? raw.password : "",
     mounting: parseMounting(raw.mounting),
+    followClosest: raw.followClosest === true,
     trackAlerts: raw.trackAlerts === true,
     siren: raw.siren === true,
   };
@@ -343,6 +344,13 @@ export function buildSchema() {
               type: "boolean" as const,
               title: "Camera in use",
               default: true,
+            },
+            followClosest: {
+              type: "boolean" as const,
+              title: "Always follow the closest vessel",
+              description:
+                "Also switched in the webapp. A command of the user pauses it until it is switched on again or the plugin restarts.",
+              default: false,
             },
             trackAlerts: {
               type: "boolean" as const,

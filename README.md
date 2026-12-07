@@ -17,6 +17,7 @@ A Signal K server plugin that keeps boat-mounted pan-tilt-zoom (PTZ) cameras poi
 - **Webapp** (Webapps → Camera Tracker): picture, target list, track / stop / home, manual moves, mounting calibration
 - **Freeboard-SK extension**: panel, "Point camera here" on vessels and chart points, and a field-of-view overlay (needs a Freeboard-SK that supports [plotter extensions](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md); not yet tried in one)
 - Returns to a home preset when the target stays lost
+- **Always follow the closest vessel** (per camera, in Plugin Config and the webapp)
 - **Collision alerts** (off by default): tracks the vessel that raises one, and can sound the camera's siren
 
 The webapp and the Freeboard panel are written for Chromium 69 (Navico and B&G displays) and newer; they have not been tried on such a display.
@@ -29,6 +30,10 @@ The webapp and the Freeboard panel are written for Chromium 69 (Navico and B&G d
 4. Optional **zoom calibration**, also in Plugin Config, for a camera whose zoom reading is not the real magnification. Take snapshots of the same object at the widest setting and at a few zoom settings; for each, enter the zoom the camera reports and the object's size in pixels divided by its size at the widest setting. The widest field of view (default 60°) is a separate setting and matters just as much. Measured once, indoors, on a Dahua DH-SD3C405DB: field of view at widest about 74° (worked out from about 29° measured at full zoom; the datasheet says 95°), and reported → measured 1.30→1.15, 1.67→1.36, 2.03→1.59, 2.40→1.85, 2.77→2.09, 3.14→2.35, 3.51→2.60, 3.95→2.90.
 5. Switch a camera off with **Camera in use** to keep its settings without the plugin touching it. If another plugin (for example `signalk-onvif-camera`) controls the same camera, use only one of the two at a time.
 6. **Calibrate the mounting** in the webapp: move the camera by hand until a charted mark is centred, enter the mark's position, check, apply (administrator login).
+
+## Following the closest vessel
+
+With this switched on, the camera follows the nearest AIS vessel or radar target in the target list (within **List targets within this range**). It changes only to a vessel at least 20% closer, and after at least 10 s. Moored neighbours count like any other vessel. Stop, Home, a manual move or choosing a target pauses it until you switch it on again or the plugin restarts. A collision alert takes priority.
 
 ## Collision alerts
 
