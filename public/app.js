@@ -82,8 +82,10 @@ async function loadCameras() {
     }),
   );
   if (!cameras.length) {
-    say("No cameras configured. Add one in Plugin Config.");
-    return;
+    // Thrown rather than said: a successful action clears the message.
+    throw new Error(
+      "No cameras configured. Add one under Server → Plugin Config → Camera Tracker.",
+    );
   }
   document.querySelector("main").hidden = false;
   select(cameras[0].id);
