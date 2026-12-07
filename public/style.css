@@ -62,7 +62,24 @@ input:not([type]) {
   align-items: center;
   margin: 0.5rem 0;
 }
+.picture {
+  position: relative;
+}
+/* Over the picture, so it needs its own contrast in both themes. */
+#state {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  max-width: calc(100% - 1rem);
+  box-sizing: border-box;
+  padding: 0.2rem 0.6rem;
+  border-radius: 0.3rem;
+  background: rgb(0 0 0 / 65%);
+  color: #fff;
+  pointer-events: none;
+}
 #video {
+  display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: contain;

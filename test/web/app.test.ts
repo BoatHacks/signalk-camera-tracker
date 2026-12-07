@@ -97,6 +97,11 @@ describe("webapp", () => {
     expect(el("targets").querySelector("b")).toBeNull();
   });
 
+  it("lays the state over the picture", async () => {
+    await vi.waitFor(() => expect(el("state").textContent).toBe("idle"));
+    expect(el("state").parentElement!.contains(el("video"))).toBe(true);
+  });
+
   it("tracks the chosen target with automatic zoom", async () => {
     document.querySelector<HTMLButtonElement>("#targets button")!.click();
     await vi.waitFor(() => expect(sent("track")).toHaveLength(1));

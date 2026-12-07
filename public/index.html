@@ -14,10 +14,11 @@
     <p id="message" role="status"></p>
     <main hidden>
       <section>
-        <img id="video" alt="Live picture from the camera" />
+        <div class="picture">
+          <img id="video" alt="Live picture from the camera" />
+          <output id="state" aria-label="State">–</output>
+        </div>
         <dl id="readout">
-          <dt>State</dt>
-          <dd id="state">–</dd>
           <dt>Target</dt>
           <dd id="target">–</dd>
           <dt>Bearing</dt>
