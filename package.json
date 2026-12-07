@@ -35,6 +35,14 @@
   ],
   "author": "BoatHacks",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BoatHacks/signalk-camera-tracker.git"
+  },
+  "homepage": "https://github.com/BoatHacks/signalk-camera-tracker#readme",
+  "bugs": {
+    "url": "https://github.com/BoatHacks/signalk-camera-tracker/issues"
+  },
   "engines": {
     "node": ">=22"
   },
