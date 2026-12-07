@@ -1,17 +1,55 @@
 # signalk-camera-tracker
 
-A Signal K server plugin that keeps boat-mounted pan-tilt-zoom (PTZ) cameras pointed at a chosen target: an AIS vessel, a radar/MARPA target (through [signalk-target-fusion](https://github.com/dirkwa/signalk-target-fusion)) or a position picked on the chart. It compensates for the boat's heading, roll and pitch.
+A Signal K server plugin that keeps boat-mounted pan-tilt-zoom (PTZ) cameras pointed at a chosen target: an AIS vessel, a radar/MARPA target (through [signalk-target-fusion](https://github.com/dirkwa/signalk-target-fusion)) or a position on the chart. It compensates for the boat's heading, roll and pitch, and zooms to fit the target.
 
-**Status: early development.** Only the project scaffold exists: the plugin loads, reads its configuration and reports status. It does not control cameras yet.
+**Status: early development, not yet released.** The Dahua backend has been tried on a camera on a bench; nothing has been tried on a mounted camera or at sea.
 
-- [SPEC.md](SPEC.md): what it does and why
-- [ARCHITECTURE.md](ARCHITECTURE.md): how it is built
-- [docs/plans/](docs/plans/README.md): milestones and implementation plans
-- [IMPLEMENTATION_CHECKLIST.md](IMPLEMENTATION_CHECKLIST.md): the workflow for changes
+## What you need
+
+- Signal K server 2.x on Node 22 or later
+- A PTZ camera on the same network: any ONVIF PTZ camera, or a Dahua with its HTTP API
+- Own position and heading in Signal K (roll and pitch are used when present)
+- The camera's height above water: `design.airHeight`, or a per-camera setting
+
+## What it does
+
+- Tracks one target per camera, for any number of cameras
+- **Webapp** (Webapps → Camera Tracker): picture, target list, track / stop / home, manual moves, mounting calibration
+- **Freeboard-SK extension**: panel, "Point camera here" on vessels and chart points, and a field-of-view overlay (needs a Freeboard-SK that supports [plotter extensions](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md); not yet tried in one)
+- Returns to a home preset when the target stays lost
+
+## Setup
+
+1. Add the camera under **Server → Plugin Config → Camera Tracker**: an id, the backend, the address and a camera account. Use an account with PTZ rights only, if the camera allows it. The password is stored in the plugin's configuration file in plain text.
+2. Set the **mounting**: height, position relative to the GPS antenna, pan direction and orientation.
+3. For an **ONVIF** camera, set the angles at each end of its position range. ONVIF does not report degrees; without this the camera is assumed to pan -180..180° and tilt -90..90°, and not to zoom.
+4. **Calibrate** in the webapp: move the camera by hand until a charted mark is centred, enter the mark's position, check, apply (administrator login).
+
+## API
+
+Signal K PUT on `vessels.self`:
+
+```text
+sensors.cameraTracker.<id>.track   { "target": { "kind": "ais", "id": "244060000" }, "zoom": "auto" }
+sensors.cameraTracker.<id>.stop
+sensors.cameraTracker.<id>.home
+```
+
+`kind` is `ais` (MMSI or vessel id), `fused` (a `targets.*` id) or `position` (`"position": { "latitude": …, "longitude": … }`). `zoom` is `"auto"` or 0 to 1.
+
+Published paths: `sensors.cameraTracker.<id>.state | targetId | pan | tilt | zoom | bearing | range` (angles in radians), and `notifications.sensors.cameraTracker.<id>` when a target is lost or out of reach or the camera fails.
+
+REST routes are under `/plugins/signalk-camera-tracker/`, listed in [SPEC.md](SPEC.md) §6.1.
+
+## Known limits
+
+- No video stream: the webapp shows snapshots, about one a second.
+- A Dahua move in flight cannot be interrupted, so long slews are made in 30° steps and a stop can take about 2 s.
+- ONVIF position feedback is not used; arrival is estimated.
+- Heading and attitude that update about once a second limit how steady a long zoom can be.
+- Do not let another plugin drive the same camera at the same time.
 
 ## Development
-
-Requires Node 22 or later.
 
 ```sh
 npm install
@@ -21,7 +59,12 @@ npm run ci-lint   # ESLint and Prettier check
 npm run format    # fix formatting and lint issues
 ```
 
-Camera and Signal K credentials never go into the repository.
+Tests against a real camera run only with `CAMERA_HW=1` (see `test/hardware/`). Camera and Signal K credentials never go into the repository.
+
+- [SPEC.md](SPEC.md): what it does and why
+- [ARCHITECTURE.md](ARCHITECTURE.md): how it is built
+- [docs/plans/](docs/plans/README.md): milestones and implementation plans
+- [IMPLEMENTATION_CHECKLIST.md](IMPLEMENTATION_CHECKLIST.md): the workflow for changes
 
 ## License
 

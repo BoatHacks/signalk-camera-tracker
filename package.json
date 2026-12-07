@@ -7,7 +7,8 @@
   "types": "dist/index.d.ts",
   "files": [
     "dist",
-    "public"
+    "public",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "tsc",
