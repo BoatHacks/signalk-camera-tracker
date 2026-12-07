@@ -1,6 +1,6 @@
 {
   "name": "signalk-camera-tracker",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Signal K plugin that keeps boat-mounted PTZ cameras pointed at AIS, radar or manually chosen targets.",
   "type": "module",
   "main": "dist/index.js",
@@ -24,6 +24,7 @@
   "keywords": [
     "signalk-node-server-plugin",
     "signalk-category-utility",
+    "signalk-category-plotter-extensions",
     "signalk",
     "camera",
     "ptz",
@@ -45,6 +46,7 @@
     "globals": "^17.4.0",
     "happy-dom": "^21.0.4",
     "prettier": "^3.8.1",
+    "signalk-plotterext-bus": "^0.29.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.58.0",
     "vitest": "^4.1.10"

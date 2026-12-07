@@ -18,7 +18,7 @@ Ordered so each one is testable before the next relies on it: pure logic first, 
 | M8  | ✅ API layer: PUT handlers, routes, deltas, notifications                                                                        | `src/api/`                           | No                         |
 | M9  | ✅ Mounting calibration (pan-zero offset, mast offset)                                                                           | `src/geometry/calibration.ts`, route | Yes                        |
 | M10 | ✅ Webapp: camera list, target picker, video, controls                                                                           | `web/`                               | Yes                        |
-| M11 | Freeboard plotter extension: panel, FOV cone, target marker (confirm overlay support first)                                      | `src/extension/`                     | On the boat, with approval |
+| M11 | ✅ Freeboard plotter extension: panel, FOV cone, target marker (confirm overlay support first)                                   | `src/extension/`                     | On the boat, with approval |
 | M12 | Release: README, screenshots, changelog, npm publish                                                                             | repo root                            | No                         |
 
 ## Open questions that gate milestones (SPEC §13)

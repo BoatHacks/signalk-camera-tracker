@@ -27,6 +27,8 @@ export interface TrackerSnapshot {
   state: SessionState;
   target?: Pick<TargetInfo, "kind" | "id" | "label" | "position" | "length">;
   aim?: Aim;
+  /** Horizontal field of view at the aim's zoom, degrees. */
+  hfov?: number;
   pose?: CameraPose;
   /** Why the camera is not tracking, when it is not. */
   error?: string;
@@ -68,6 +70,16 @@ interface Command {
   partial: boolean;
 }
 
+/** hfovAtZoom only uses the wide field of view. */
+const NO_LIMITS = {
+  panMin: 0,
+  panMax: 0,
+  tiltMin: 0,
+  tiltMax: 0,
+  zoomMin: 1,
+  zoomMax: 1,
+};
+
 const nextTurn = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 const limitStep = (from: number, to: number, max: number) =>
@@ -88,6 +100,7 @@ export class Tracker {
   private watchdog: NodeJS.Timeout | undefined;
   private lastEmitted = "";
   private zoomFraction: number | undefined;
+  private hfovWide: number | undefined;
   /** Bumped by start/stop and the watchdog: an older control step must not act. */
   private generation = 0;
   /** The move the camera is still carrying out. */
@@ -106,7 +119,15 @@ export class Tracker {
       updatedAt: this.now(),
     };
     if (this.target) s.target = this.target;
-    if (this.aim) s.aim = this.aim;
+    if (this.aim) {
+      s.aim = this.aim;
+      if (this.hfovWide !== undefined) {
+        s.hfov = hfovAtZoom(
+          { ...NO_LIMITS, hfovWide: this.hfovWide },
+          this.aim.zoom,
+        );
+      }
+    }
     if (this.poseSnapshot) s.pose = this.poseSnapshot;
     if (this.error) s.error = this.error;
     return s;
@@ -324,6 +345,7 @@ export class Tracker {
             zoom: zoomMin + this.zoomFraction * (zoomMax - zoomMin),
           };
     this.aim = aim;
+    this.hfovWide = caps.limits.hfovWide;
 
     // Read the camera back when it gives true feedback and we have commanded it.
     let cameraPose: CameraPose | undefined;

@@ -120,8 +120,7 @@ One `Tracker` per camera runs the state machine of SPEC §3: `idle → acquiring
 ### 2.7 Webapp and Freeboard extension
 
 - **Webapp** in `public/` (served by Signal K): plain HTML, CSS and ES modules with no build step. Camera list, picture from the snapshot proxy (about 1 fps; the camera's credentials stay on the server), target list, position entry, track/stop/home, manual moves, calibration. Pure helpers in `public/lib.js` are unit-tested.
-- **Plotter extension** registered as a resource of type `plotterExtensions`. Contains a panel and buttons, and overlays through `signalk-plotterext-bus` (JSON-RPC over `postMessage`): camera FOV cone, camera-to-target line, target highlight.
-  - **ASSUMPTION:** `overlays.data` is supported by the installed Freeboard version (SPEC §13). Fallback: the webapp panel shows a small chart of its own.
+- **Plotter extension** (`src/extension/plotter-extension.ts`, pages in `public/plotter/`), following the [Plotter Extensions API](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md) v1: a manifest registered as a `plotterExtensions` resource with a panel, a toolbar button, a "Point camera here" action on vessels and chart points, and a data overlay (field-of-view wedge, line, target ring) kept current by a background runtime. Only `panels.iframe` is required, so a host without overlays still gets the panel. The pages use a small bus client of their own (`bus.js`), tested against the reference host in `signalk-plotterext-bus`.
 
 ### 2.8 Config and persistence
 
@@ -229,7 +228,7 @@ signalk-camera-tracker/
 │   ├── tracker/session-manager.ts
 │   ├── api/put-handlers.ts
 │   ├── api/routes.ts
-│   └── extension/plotter-extension.ts
+│   └── extension/plotter-extension.ts   # manifest and resource provider
 ├── public/                 # webapp, panel, icon (served as is)
 ├── test/
 │   ├── geometry.test.ts

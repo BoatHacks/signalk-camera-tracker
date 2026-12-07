@@ -117,6 +117,8 @@ describe("acquisition and tracking", () => {
     expect(t.snapshot().state).toBe("tracking");
     expect(t.snapshot().target?.label).toBe("Sea Wolf");
     expect(t.snapshot().aim?.reachable).toBe(true);
+    expect(t.snapshot().hfov).toBeGreaterThan(0);
+    expect(t.snapshot().hfov).toBeLessThan(60);
   });
 
   it("does not re-command for a change inside the dead-band", async () => {

@@ -6,6 +6,10 @@ import { parseTrackRequest } from "./api/requests.js";
 import { registerRoutes, type AccessRouter } from "./api/routes.js";
 import { createDriver } from "./camera/factory.js";
 import { buildSchema, mergeSettings } from "./config.js";
+import {
+  registerPlotterExtension,
+  type ResourceProviderHost,
+} from "./extension/plotter-extension.js";
 import { isRecord, type DataApi } from "./signalk.js";
 import {
   SessionManager,
@@ -30,7 +34,7 @@ type ActionHandler = (
 ) => ActionResult;
 
 /** The part of the Signal K server API this plugin uses. */
-export interface App extends DataApi {
+export interface App extends DataApi, ResourceProviderHost {
   debug(msg: string): void;
   error(msg: string): void;
   setPluginStatus(msg: string): void;
@@ -46,6 +50,12 @@ export interface App extends DataApi {
 }
 
 const PLUGIN_ID = "signalk-camera-tracker";
+
+const VERSION = (
+  JSON.parse(
+    readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+  ) as { version: string }
+).version;
 
 function fileStore(app: App): SessionStore {
   const file = () => join(app.getDataDirPath(), "sessions.json");
@@ -167,6 +177,7 @@ export default function plugin(app: App): Plugin {
       });
       for (const camera of settings.cameras) registerPuts(camera.id);
       status();
+      registerPlotterExtension(app, VERSION, () => manager !== undefined);
       void manager.resume();
     },
 
