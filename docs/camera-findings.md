@@ -1,0 +1,134 @@
+# Camera findings: Dahua DH-SD3C405DB-GNY-A-PV
+
+Hands-on tests on 2026-12-07, firmware 3.201.0000007.1.R, camera standing indoors on the
+bench. Most numbers come from a single run at close range. Confirm them outdoors, on
+distant objects, before relying on them.
+
+All `/cgi-bin` calls use HTTP digest auth. No credentials or addresses belong in this file.
+
+## What matters most for tracking
+
+### The reported zoom is not the magnification
+
+| `PositionABS` arg3 | `status.ZoomValue` | Measured magnification |
+|---|---|---|
+| 1 | 1.00x | 1.00x |
+| 16 | 1.30x | 1.15x |
+| 32 | 1.67x | 1.36x |
+| 48 | 2.03x | 1.59x |
+| 64 | 2.40x | 1.85x |
+| 80 | 2.77x | 2.09x |
+| 96 | 3.14x | 2.35x |
+| 112 | 3.51x | 2.60x |
+| 128 | 3.95x | 2.90x |
+
+- Roughly `measured = 1 + 0.65 * (reported - 1)`; interpolating the table is better.
+- Continuous `ZoomTele` and `arg3 > 128` stop at the same point. Raising
+  `VideoInZoom.ZoomLimit` to 8 changed nothing (digital zoom off).
+- Horizontal view at full zoom measured about 28-30 degrees; the vendor page says 30.1.
+- Vendor page: 94.9 to 30.1 degrees horizontal, 2.7-13.5 mm, "5x". The 94.9 degrees at 1x
+  was **not** confirmed: tilt-shift readings at 1x scattered too much. Measure it
+  separately; the wide end has strong barrel distortion.
+
+### Tilt has play
+
+The same reported angle points differently depending on the side it was approached from:
+
+| Axis | Difference | At |
+|---|---|---|
+| Tilt | 1.4 degrees | 1x |
+| Tilt | 2.0 degrees | full zoom |
+| Pan | 0.3 degrees | full zoom |
+
+Measured at one pose (pan 53.75, tilt 43). Finishing every move from the same direction
+should remove most of it; that has not been verified, nor how much overshoot is needed.
+
+### Image stabilisation changes the field of view
+
+`VideoImageControl[0].Stable=1` zooms the picture in by about 9.7% while
+`ZoomValue` still reads the same. It is off. Its steadying effect is untested.
+
+## Click to aim
+
+`ptzBase.cgi?action=moveDirectly&channel=1&startPoint[0]=x&startPoint[1]=y&endPoint[0]=x&endPoint[1]=y`
+with coordinates on a 0-8191 grid. Equal points centre on that spot; a box centres and
+zooms. Within 1% of centre from a tilt of about 50 degrees; about 15% of the picture height
+off in one try starting near straight down.
+
+## Text overlay (target name, MMSI, "TRACKING")
+
+ONVIF media service: `CreateOSD`, `SetOSD`, `DeleteOSD`. Four plain-text lines besides
+date and time.
+
+- Create the lines once, then `SetOSD`. Keep the returned tokens; they are not consecutive.
+- **The first created line is stored as the channel name** (`ChannelTitle[0].Name`).
+  Save and restore it if it matters.
+- `DeleteOSD` hides a line but the camera keeps its text.
+- `SetOSD` took 0.16-0.23 s during moves (5 tries, no stalls). Still, don't make aiming
+  wait for it.
+- Non-ASCII letters (umlauts, AE, O-slash, A-ring) render. Long text is cut at the picture
+  edge, after about 65 characters.
+
+## Video
+
+| Stream | Format | Measured |
+|---|---|---|
+| `rtsp://.../cam/realmonitor?channel=1&subtype=0` | 2560x1440 H.265, 25 fps, G.711A | 1.9 Mbit/s |
+| `subtype=1` | 704x576 H.265, 25 fps, G.711A | 0.5 Mbit/s |
+| `/cgi-bin/mjpg/video.cgi?channel=1&subtype=1` | MJPEG | about 10 fps, 1.6 Mbit/s |
+| `/cgi-bin/snapshot.cgi?channel=1` | JPEG, 2560x1440 | |
+
+MJPEG is the simplest thing for a browser. The sub stream can be set to H.264.
+
+## Lights
+
+- White light on/off: `coaxialControlIO.cgi?action=control&channel=1&info[0].Type=1&info[0].IO=1|2&info[0].TriggerMode=2`
+  (the test used the equivalent RPC `CoaxialControlIO.control`). Works with night lighting
+  set to infrared only. Commands averaged 150 ms, worst 570 ms.
+- Infrared: `Lighting_V2` mode `Manual` / `Off` / `ZoomPrio` (normal). Visible effect was
+  seen with day/night forced to `BlackWhite`.
+- No red/blue or full-colour light control is reported.
+
+A white light at the masthead can be mistaken for a navigation light. Don't switch it
+automatically under way.
+
+## Speaker
+
+- Built-in warning sound: the `coaxialControlIO.cgi` call above with `Type=2`. **Very loud**,
+  even with `Sound.AlarmSoundVolume=10`.
+- It plays the file named in `Sound.AlarmSound`. Built-in files are in
+  `/usr/data/audiofiles/` (a siren and 10 spoken warnings, 8 kHz 16-bit mono WAV).
+- Own files: up to 10, 512 kB, 20 s, wav/pcm/mp3/aac, in `/mnt/mtd/audiofiles/`.
+  - Log in via `RPC2_Login`.
+  - Upload: multipart POST to `/RPC2_UploadFileWithName/mnt/mtd/audiofiles/<name>`.
+  - Delete: RPC `FileManager.removeFiles` with `{"fileName": [path]}`.
+- Loudness is set by the level inside the file: 26 dB below the built-in ones was
+  comfortable indoors.
+- Streamed audio (`audio.cgi?action=postAudio` and the ONVIF RTSP backchannel) was accepted
+  by the camera but **never audible**. Cause unknown.
+
+## Not useful or not available
+
+- Tours, patterns, auto scan: not supported.
+- Own auto-tracking: probably unusable (analytics reports no tracker and no PTZ link, and
+  knows people and vehicles, not boats).
+- Alarm inputs and outputs: none.
+- Event stream (`eventManager.cgi?action=attach&codes=[All]&heartbeat=5`) connects; real
+  events are untested because tamper, sound and motion detection are off.
+
+## Before mounting
+
+- NTP is off and the clock runs on UTC. ONVIF logins depend on the clock.
+- The address comes from DHCP; reserve or fix one.
+- Cloud (P2P), UPnP, DDNS, Telnet and SSH are off. Only an `admin` user exists.
+
+## Settings changed from how the camera was found
+
+| Setting | Was | Now |
+|---|---|---|
+| `LightingScheme[0][0..2].LightingMode` | `AIMode` | `InfraredMode` |
+| `MotionDetect[0].Enable` | `true` | `false` |
+| `AudioOutputVolume[0]` | 80 | 10 |
+
+Overlay tests also left hidden, blank text slots and `ShapType` / `FontColorType` entries
+in `VideoWidget`.
