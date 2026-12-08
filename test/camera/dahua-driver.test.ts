@@ -329,6 +329,21 @@ describe("siren", () => {
   });
 });
 
+describe("info", () => {
+  it("knows the reference camera's lens from its datasheet", async () => {
+    expect(await driver.info()).toEqual({
+      make: "Dahua",
+      model: "DH-SD3C405DB-GNY-A-PV",
+      lens: { wideMm: 2.7, teleMm: 13.5, wideF: 1.6, teleF: 3 },
+    });
+  });
+
+  it("claims no lens for a model it does not know", async () => {
+    fake.setModel("DH-OTHER");
+    expect(await driver.info()).toEqual({ make: "Dahua", model: "DH-OTHER" });
+  });
+});
+
 describe("restartPtz", () => {
   it("logs in and restarts the drive, never restoring defaults", async () => {
     await driver.restartPtz();

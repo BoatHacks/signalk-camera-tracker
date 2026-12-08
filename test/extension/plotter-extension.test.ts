@@ -17,10 +17,18 @@ describe("plotter extension", () => {
     const urls = [...manifest.panels, ...manifest.background].map((e) => e.url);
     for (const url of urls) {
       expect(
-        existsSync(url.replace("/signalk-camera-tracker", "public")),
+        existsSync(
+          url.replace("/signalk-camera-tracker", "public").replace(/\?.*/, ""),
+        ),
         url,
       ).toBe(true);
     }
+  });
+
+  it("shows the webapp itself as the panel", () => {
+    expect(manifest.panels[0]!.url).toBe(
+      "/signalk-camera-tracker/index.html?panel",
+    );
   });
 
   it("refers only to ids it declares", () => {

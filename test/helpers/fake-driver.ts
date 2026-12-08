@@ -124,7 +124,11 @@ export class FakeDriver implements CameraDriver {
     return Promise.resolve({ contentType: "image/jpeg", data: tinyJpeg() });
   }
   info() {
-    return Promise.resolve({ make: "Fake", model: "F1" });
+    return Promise.resolve({
+      make: "Fake",
+      model: "F1",
+      lens: { wideMm: 2.7, teleMm: 13.5, wideF: 1.6, teleF: 3 },
+    });
   }
   close() {
     this.commands.push("close");

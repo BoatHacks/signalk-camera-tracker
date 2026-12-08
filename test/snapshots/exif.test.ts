@@ -17,6 +17,14 @@ const full = {
   model: "X1",
   focalMm: 7.8,
   focal35: 88,
+  lens: {
+    make: "Dahua",
+    model: "X1 built-in",
+    wideMm: 2.7,
+    teleMm: 13.5,
+    wideF: 1.6,
+    teleF: 3,
+  },
   position: { lat: -33.8567, lon: 151.2152 },
   altitude: 15,
   speed: 3,
@@ -45,6 +53,9 @@ describe("EXIF", () => {
     expect(exif[0x9291]).toBe("123");
     expect(exif[0x920a]).toBeCloseTo(7.8);
     expect(exif[0xa405]).toBe(88);
+    expect(exif[0xa432]).toEqual([2.7, 13.5, 1.6, 3]);
+    expect(exif[0xa433]).toBe("Dahua");
+    expect(exif[0xa434]).toBe("X1 built-in");
     expect(exif[0xa002]).toBe(2560);
     expect(exif[0xa003]).toBe(1440);
     expect(gps[1]).toBe("S");
@@ -85,6 +96,8 @@ describe("EXIF", () => {
     expect(main).not.toHaveProperty(String(0x010f));
     expect(exif).not.toHaveProperty(String(0x920a));
     expect(exif).not.toHaveProperty(String(0xa405));
+    expect(exif).not.toHaveProperty(String(0xa432));
+    expect(exif).not.toHaveProperty(String(0xa434));
     expect(Object.keys(gps)).toEqual(["0", "7", "29"]);
   });
 

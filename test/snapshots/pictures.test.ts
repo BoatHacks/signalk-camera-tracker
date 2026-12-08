@@ -66,6 +66,26 @@ describe("taking a picture", () => {
     });
   });
 
+  it("records the lens, with the focal length at the current zoom", async () => {
+    const t = setup();
+    // The widest, halfway and the longest position.
+    for (const [zoom, focal] of [
+      [1, 2.7],
+      [2.475, 8.1],
+      [3.95, 13.5],
+    ] as const) {
+      t.drivers.get("mast")!.current.zoom = zoom;
+      const id = await t.manager.takePicture("mast");
+      const file = (await t.manager.pictures!.file(id))!;
+      const { exif } = parseExif(await readFile(file));
+      expect(exif[0x920a]).toBeCloseTo(focal, 3);
+      expect(exif[0xa432]).toEqual([2.7, 13.5, 1.6, 3]);
+      expect(exif[0xa433]).toBe("Fake");
+      expect(exif[0xa434]).toBe("F1 built-in 2.7-13.5mm f/1.6-3");
+      await t.after(1);
+    }
+  });
+
   it("works without a target", async () => {
     const t = setup();
     const id = await t.manager.takePicture("mast");
