@@ -35,6 +35,9 @@ SPEC §8 (persistence), §10.2; ARCHITECTURE §9.
     distance (`GPSDest*`).
   - Camera: make, model, focal length and its 35 mm equivalent from the zoom, pixel
     size, orientation.
+  - Lens (`LensMake`, `LensModel`, `LensSpecification`), for models whose datasheet is
+    known. Their focal length is interpolated between the lens's two ends; the aperture
+    used is not known and left out.
   - Text: description (target name and MMSI), software and version, and why it was
     taken.
   - A value that is not known is left out, never guessed. The reference camera does not

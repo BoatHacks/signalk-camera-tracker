@@ -84,6 +84,21 @@ export class Pictures {
         ? hfovAtZoom(caps.limits, pose.zoom)
         : undefined;
 
+    const lens = info?.lens;
+    // Only the two ends are known; in between is an estimate.
+    let focalMm: number | undefined;
+    if (lens && pose && caps) {
+      const { zoomMin, zoomMax } = caps.limits;
+      const along =
+        zoomMax > zoomMin
+          ? Math.min(
+              1,
+              Math.max(0, (pose.zoom - zoomMin) / (zoomMax - zoomMin)),
+            )
+          : 0;
+      focalMm = lens.wideMm + along * (lens.teleMm - lens.wideMm);
+    }
+
     const comment = commentFor({
       reason: shot.reason,
       takenAt: takenAt.toISOString(),
@@ -110,12 +125,15 @@ export class Pictures {
         : undefined,
       make: info?.make,
       model: info?.model,
-      focalMm:
-        info?.focalWideMm !== undefined && pose
-          ? info.focalWideMm * pose.zoom
-          : undefined,
+      focalMm,
       focal35:
         hfov === undefined ? undefined : 18 / Math.tan((hfov * Math.PI) / 360),
+      lens: lens && {
+        ...lens,
+        make: info.make,
+        model:
+          `${info.model ?? ""} built-in ${lens.wideMm}-${lens.teleMm}mm f/${lens.wideF}-${lens.teleF}`.trim(),
+      },
       position,
       altitude: shot.height,
       speed: numberLeaf(self("navigation.speedOverGround"))?.value,

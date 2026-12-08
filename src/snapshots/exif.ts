@@ -1,6 +1,8 @@
 // Writes (and reads back) the EXIF block of a JPEG. The reference camera's
 // pictures carry none. A value that is not known is left out.
 
+import type { Lens } from "../camera/driver.js";
+
 export interface ExifData {
   takenAt: Date;
   /** Ship's time against UTC, minutes. */
@@ -13,6 +15,7 @@ export interface ExifData {
   model?: string | undefined;
   focalMm?: number | undefined;
   focal35?: number | undefined;
+  lens?: (Lens & { make?: string | undefined; model: string }) | undefined;
   /** Own position, degrees. */
   position?: { lat: number; lon: number } | undefined;
   /** Camera height above the water, metres. */
@@ -187,6 +190,11 @@ function tiff(data: ExifData, size: Entry[]): Buffer {
     ),
     ...known(data.focalMm, (f) => rational(0x920a, f)),
     ...known(data.focal35, (f) => short(0xa405, f)),
+    ...known(data.lens, (l) => [
+      rational(0xa432, l.wideMm, l.teleMm, l.wideF, l.teleF),
+      ...known(l.make, (m) => text(0xa433, m)),
+      text(0xa434, l.model),
+    ]),
     ...size,
   ];
 

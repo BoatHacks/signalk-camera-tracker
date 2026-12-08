@@ -590,6 +590,11 @@ li button:active span {
   }
 }
 
+/* In Freeboard's panel, which has its own title. Its width gets the phone layout. */
+.embedded .band h1 {
+  display: none;
+}
+
 /* Phones: the tabs take two rows of three; date and UTC make room. */
 @media (max-width: 599px) {
   .chrome > * {
@@ -608,6 +613,13 @@ li button:active span {
   }
   .zoomscale {
     margin-left: 0;
+  }
+  /* Room for "Take picture" in a third of a narrow screen. */
+  #view .actions button {
+    min-width: 0;
+    padding-left: 0.2rem;
+    padding-right: 0.2rem;
+    letter-spacing: 0.04em;
   }
   .tabs button {
     flex: 1 0 33%;

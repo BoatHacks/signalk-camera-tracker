@@ -69,7 +69,7 @@ While a camera with the caption switched on is acquiring, tracking, out of range
 
 ### 3.6 Pictures
 
-A picture is taken on request, or for a collision alert when the camera reaches the vessel and 30 s later (per camera, off). It is one JPEG with EXIF; the EXIF comment holds, as ASCII JSON, the reason, camera pose, range and bearing, own `navigation` values and the target's details, shortened if it would not fit. The oldest are deleted beyond the size and age limits (2 GB, 90 days), except kept ones; nothing is saved with less than 500 MB free.
+A picture is taken on request, or for a collision alert when the camera reaches the vessel and 30 s later (per camera, off). It is one JPEG with EXIF, including the lens where the model's datasheet is known; the EXIF comment holds, as ASCII JSON, the reason, camera pose, range and bearing, own `navigation` values and the target's details, shortened if it would not fit. The oldest are deleted beyond the size and age limits (2 GB, 90 days), except kept ones; nothing is saved with less than 500 MB free.
 
 ## 4. Data Model
 

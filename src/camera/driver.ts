@@ -55,11 +55,20 @@ export interface Caption {
 export type CaptionMemo = Record<string, string>;
 
 /** What a camera is, for a picture's EXIF. */
+export interface Lens {
+  /** Focal length at the widest and the longest zoom, millimetres. */
+  wideMm: number;
+  teleMm: number;
+  /** Largest aperture, as an f-number, at those two ends. */
+  wideF: number;
+  teleF: number;
+}
+
 export interface CameraInfo {
   make?: string;
   model?: string;
-  /** Focal length at the widest zoom, millimetres, where known. */
-  focalWideMm?: number;
+  /** The built-in zoom lens, where its datasheet is known. */
+  lens?: Lens;
 }
 
 export interface CameraDriver {

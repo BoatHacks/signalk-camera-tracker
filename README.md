@@ -15,7 +15,7 @@ A Signal K server plugin that keeps boat-mounted pan-tilt-zoom (PTZ) cameras poi
 
 - Tracks one target per camera, for any number of cameras
 - **Webapp** (Webapps → Camera Tracker): picture, target list, track / stop / home, manual moves, live zoom, mounting calibration, PTZ recalibration (Dahua)
-- **Freeboard-SK extension**: panel, "Point camera here" on vessels and chart points, and a field-of-view overlay (needs a Freeboard-SK that supports [plotter extensions](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md); not yet tried in one)
+- **Freeboard-SK extension**: the webapp as a side panel (no picture downloads there), "Point camera here" on vessels and chart points, and a field-of-view overlay (needs a Freeboard-SK that supports [plotter extensions](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md)). Freeboard hides the extension's button until **Show Toolbars** (top right) is on.
 - Returns to a home preset when the target stays lost
 - **Always follow the closest vessel** (per camera, in Plugin Config and the webapp)
 - **Collision alerts** (off by default): tracks the vessel that raises one, and can sound the camera's siren
@@ -39,7 +39,7 @@ With this switched on, the camera follows the nearest AIS vessel or radar target
 
 **Take picture** saves what the camera sees on the Signal K server; **Save pictures of a collision alert** (per camera, off) takes one when the camera reaches the vessel and one 30 s later. The **Pictures** tab shows them, with keep, download and delete.
 
-Each picture is a single JPEG with EXIF: time, own position, camera height, speed and course, the direction the camera looked, the target's position, bearing and distance, and the camera's make and model. Its EXIF comment is JSON with own navigation data and what Signal K knows about the target. Values that are not known are left out; exposure data is not available. **A picture you share takes your position and navigation data with it**, and some apps strip EXIF.
+Each picture is a single JPEG with EXIF: time, own position, camera height, speed and course, the direction the camera looked, the target's position, bearing and distance, and the camera's make and model. For the reference Dahua it also records the lens (2.7-13.5 mm, f/1.6-3.0, from its datasheet) and the focal length at the zoom used, estimated between the two ends; the camera reports neither, and other models get no lens tags. Its EXIF comment is JSON with own navigation data and what Signal K knows about the target. Values that are not known are left out; exposure data is not available. **A picture you share takes your position and navigation data with it**, and some apps strip EXIF.
 
 The oldest pictures are deleted beyond 2 GB or 90 days (both settings), except kept ones, and nothing is saved with less than 500 MB free. They are never uploaded anywhere.
 

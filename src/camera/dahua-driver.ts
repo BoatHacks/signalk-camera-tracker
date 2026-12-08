@@ -5,6 +5,7 @@ import {
   type CameraInfo,
   type Caption,
   type CaptionMemo,
+  type Lens,
   type CameraDriver,
   type CameraPose,
 } from "./driver.js";
@@ -66,7 +67,12 @@ interface RpcReply {
 }
 
 /** Focal length at the widest zoom, from the maker, millimetres. */
-const WIDE_FOCAL_MM = new Map([["DH-SD3C405DB-GNY-A-PV", 2.7]]);
+const LENSES = new Map<string, Lens>([
+  [
+    "DH-SD3C405DB-GNY-A-PV",
+    { wideMm: 2.7, teleMm: 13.5, wideF: 1.6, teleF: 3 },
+  ],
+]);
 
 /** Models whose siren has been heard to work; others are not offered one. */
 const SIREN_MODELS = new Set(["DH-SD3C405DB-GNY-A-PV"]);
@@ -390,11 +396,11 @@ export class DahuaDriver implements CameraDriver {
 
   async info(): Promise<CameraInfo> {
     const model = await this.model();
-    const focalWideMm = WIDE_FOCAL_MM.get(model);
+    const lens = LENSES.get(model);
     return {
       make: "Dahua",
       ...(model && { model }),
-      ...(focalWideMm !== undefined && { focalWideMm }),
+      ...(lens && { lens }),
     };
   }
 

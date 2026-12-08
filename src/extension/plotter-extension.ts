@@ -58,7 +58,8 @@ export function buildManifest(version: string) {
         id: "tracker",
         title: "Camera Tracker",
         type: "iframe",
-        url: `${ASSETS}/panel.html`,
+        // The webapp itself: at the panel's width it takes its phone layout.
+        url: `/${EXTENSION_ID}/index.html?panel`,
       },
     ],
     buttons: [

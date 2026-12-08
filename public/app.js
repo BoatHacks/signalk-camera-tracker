@@ -24,8 +24,35 @@ import {
   updateList,
   zoomTicks,
 } from "./lib.js";
+import { watchChart } from "./plotter/panel.js";
 
 const $ = (id) => document.getElementById(id);
+/** Shown as Freeboard's side panel rather than as a page of its own. */
+const embedded = /[?&]panel\b/.test(window.location.search);
+if (embedded) document.body.classList.add("embedded");
+const CAMERA_KEY = "cameraTracker.camera";
+
+/**
+ * Freeboard's sandbox answers every dialog with "no": there, a second tap on the
+ * button confirms.
+ */
+function confirmed(button, question, again) {
+  if (!embedded) return window.confirm(question);
+  const label = button.getAttribute("data-label");
+  if (label !== null) {
+    button.textContent = label;
+    button.removeAttribute("data-label");
+    return true;
+  }
+  button.setAttribute("data-label", button.textContent);
+  button.textContent = again;
+  setTimeout(() => {
+    if (button.getAttribute("data-label") === null) return;
+    button.textContent = button.getAttribute("data-label");
+    button.removeAttribute("data-label");
+  }, 4000);
+  return false;
+}
 let cameras = [];
 let selected;
 let jogTimer;
@@ -201,6 +228,11 @@ async function loadUnits() {
 
 function select(id) {
   selected = id;
+  try {
+    window.localStorage.setItem(CAMERA_KEY, id);
+  } catch {
+    // Storage blocked: the first camera next time.
+  }
   $("calibration").textContent = "";
   $("apply").disabled = true;
   for (const button of Array.from($("cameras").children)) {
@@ -232,7 +264,16 @@ async function loadCameras() {
     );
   }
   document.querySelector("main").hidden = false;
-  select(cameras[0].id);
+  const last = storedCamera();
+  select(cameras.some((c) => c.id === last) ? last : cameras[0].id);
+}
+
+function storedCamera() {
+  try {
+    return window.localStorage.getItem(CAMERA_KEY);
+  } catch {
+    return null;
+  }
 }
 
 function row(onClick, parts) {
@@ -302,10 +343,13 @@ function pictureAction(label, onClick) {
 function pictureRow(picture) {
   const url = `${API}/pictures/${picture.id}`;
   const item = document.createElement("li");
-  const link = document.createElement("a");
-  link.href = url;
-  link.target = "_blank";
-  link.rel = "noopener";
+  // The panel cannot open a new window: the picture is then just shown.
+  const link = document.createElement(embedded ? "div" : "a");
+  if (!embedded) {
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener";
+  }
   const image = document.createElement("img");
   image.src = url;
   image.setAttribute("loading", "lazy");
@@ -333,14 +377,16 @@ function pictureRow(picture) {
   download.setAttribute("download", picture.id.split("/")[1]);
   download.textContent = "Download";
   const remove = pictureAction("Delete", () => {
-    if (!window.confirm("Delete this picture?")) return;
+    const again = "Tap again to delete";
+    if (!confirmed(remove, "Delete this picture?", again)) return;
     void attempt(async () => {
       await api(`/pictures/${picture.id}/delete`, {});
       item.remove();
     });
   });
   actions.appendChild(keep);
-  actions.appendChild(download);
+  // Nor can it download.
+  if (!embedded) actions.appendChild(download);
   actions.appendChild(remove);
   item.appendChild(link);
   item.appendChild(text);
@@ -500,7 +546,10 @@ async function calibrate(apply) {
     return;
   }
   // Applying overwrites the stored mounting.
-  if (apply && !window.confirm("Replace the stored pan zero?")) return;
+  const again = "Tap again to apply";
+  if (apply && !confirmed($("apply"), "Replace the stored pan zero?", again)) {
+    return;
+  }
   await attempt(async () => {
     const r = await api(path("calibrate-offset"), { position, apply });
     $("calibration").textContent =
@@ -536,9 +585,9 @@ $("zoom").oninput = () => {
   if (!$("autozoom").checked) void sendZoom(zoomFraction());
 };
 $("recalibrate").onclick = () => {
-  if (!window.confirm("Recalibrate? The camera swings for about a minute.")) {
-    return;
-  }
+  const question = "Recalibrate? The camera swings for about a minute.";
+  const again = "Tap again to recalibrate";
+  if (!confirmed($("recalibrate"), question, again)) return;
   void attempt(async () => show(await api(path("recalibrate"), {})));
 };
 $("trackpos").onclick = () => {
@@ -571,6 +620,10 @@ every(30000, async () => {
 });
 every(1000, async () => chrome());
 void attempt(loadCameras).then(() => {
+  if (embedded && selected) {
+    // Outside Freeboard nothing answers; the page works without it.
+    watchChart((target) => void track(target)).catch((e) => say(e.message));
+  }
   void poll();
   every(5000, async () => {
     if (selected) await loadTargets();

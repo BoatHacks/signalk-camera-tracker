@@ -10,8 +10,8 @@
 - A session says when roll and pitch are not being corrected
 - Console-style webapp and Freeboard panel: day and night from `environment.mode`, state colours, offline notice, ranges in the server's units
 - Magnetic heading is used when true heading lags behind it
-- Freeboard-SK plotter extension with a field-of-view overlay
-- Saved pictures with full EXIF, own navigation data and target details: a button, optionally collision alerts, and a Pictures tab
+- Freeboard-SK plotter extension with a field-of-view overlay; its side panel is the webapp itself
+- Saved pictures with full EXIF (with lens data for the reference Dahua), own navigation data and target details: a button, optionally collision alerts, and a Pictures tab
 - Collision alerts: track the alerting vessel, with an optional siren on known camera models
 - Optional caption on the camera's picture: the target's name and MMSI, and motion and closest approach during a collision alert
 - The zoom slider zooms as you move it, shows the current zoom while automatic, and has a scale
