@@ -48,3 +48,7 @@ export function stateText(session: {
 export function isReadOnly(login?: unknown): boolean;
 export function loginStatus(): Promise<unknown>;
 export function formatSpeed(metresPerSecond: number, units?: unknown): string;
+export function zoomTicks(
+  min: number,
+  max: number,
+): { value: number; at: number; label: string }[];

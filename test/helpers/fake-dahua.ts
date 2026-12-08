@@ -10,6 +10,8 @@ export interface FakeDahua {
   address: string;
   /** Every authenticated request path+query received, in order. */
   requests: string[];
+  /** JSON-RPC methods called, in order. */
+  rpc: string[];
   /** Number of 401 challenges issued. */
   challenges: () => number;
   /** Change the model the camera identifies itself as. */
@@ -50,9 +52,36 @@ export async function startFakeDahua(
   let model = "DH-SD3C405DB-GNY-A-PV";
   let delayMs = 0;
   const requests: string[] = [];
+  const rpc: string[] = [];
+  const upper = (s: string) => md5(s).toUpperCase();
+  const answer = upper(`${user}:42:${upper(`${user}:${realm}:${password}`)}`);
 
   const server: Server = createServer((req, res) => {
     const url = req.url ?? "/";
+    if (url.startsWith("/RPC2")) {
+      let text = "";
+      req.on("data", (chunk: Buffer) => (text += chunk.toString()));
+      req.on("end", () => {
+        const { method, params } = JSON.parse(text) as {
+          method: string;
+          params: { password?: string } | null;
+        };
+        rpc.push(method);
+        const reply = (value: unknown) => res.end(JSON.stringify(value));
+        if (method === "global.login") {
+          if (!params?.password) {
+            return reply({
+              result: false,
+              session: "s1",
+              params: { realm, random: "42", encryption: "Default" },
+            });
+          }
+          return reply({ result: params.password === answer, session: "s1" });
+        }
+        reply({ result: method === "ptz.factory.instance" ? 7 : true });
+      });
+      return;
+    }
     const auth = req.headers.authorization;
     const unauthorized = () => {
       challenges++;
@@ -97,6 +126,7 @@ export async function startFakeDahua(
   return {
     address: `127.0.0.1:${port}`,
     requests,
+    rpc,
     challenges: () => challenges,
     setModel: (name) => {
       model = name;

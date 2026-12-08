@@ -35,6 +35,14 @@ export class FakeDriver implements CameraDriver {
     maxTiltSpeed: 20,
     snapshot: true,
   };
+  /** Resolves a pending restart. */
+  finishRestart: () => void = () => {};
+  restartPtz() {
+    this.commands.push("restart");
+    return new Promise<void>((resolve) => {
+      this.finishRestart = resolve;
+    });
+  }
   sirenModel = false;
   hasSiren() {
     return Promise.resolve(this.sirenModel);

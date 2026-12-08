@@ -152,6 +152,33 @@ export function registerRoutes(
       res.json(m.session(id));
     }),
   );
+  read.get(
+    "/cameras/:id/zoom",
+    forCamera(async (m, id, _req, res) => res.json(await m.zoomInfo(id))),
+  );
+  write.post(
+    "/cameras/:id/zoom",
+    forCamera(async (m, id, req, res) => {
+      const zoom = isRecord(req.body) ? req.body.zoom : undefined;
+      const fraction = typeof zoom === "number" && zoom >= 0 && zoom <= 1;
+      if (!fraction && zoom !== "auto") {
+        res
+          .status(400)
+          .json({ message: 'zoom must be "auto" or a number from 0 to 1' });
+        return;
+      }
+      await m.setZoom(id, fraction ? zoom : undefined);
+      res.json(m.session(id));
+    }),
+  );
+  // Takes the camera away for a minute, so no access level: admin only.
+  router.post(
+    "/cameras/:id/recalibrate",
+    forCamera(async (m, id, _req, res) => {
+      await m.recalibrate(id);
+      res.json(m.session(id));
+    }),
+  );
   // Changes the stored mounting, so no access level: admin only.
   router.post(
     "/cameras/:id/calibrate-offset",

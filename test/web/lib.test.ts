@@ -8,6 +8,7 @@ import {
   parseFormula,
   themeFor,
   updateList,
+  zoomTicks,
   formatAge,
   formatBearing,
   formatRange,
@@ -203,5 +204,16 @@ describe("formatSpeed", () => {
     expect(formatSpeed(5, { formula: "value * 3.6", symbol: "km/h" })).toBe(
       "18.0 km/h",
     );
+  });
+});
+
+describe("zoomTicks", () => {
+  it("numbers every other mark and keeps within the range", () => {
+    expect(zoomTicks(1, 3).map((t) => t.label)).toEqual(
+      "1×,,1.5×,,2×,,2.5×,,3×".split(","),
+    );
+    const long = zoomTicks(1, 30).filter((t) => t.label);
+    expect(long.length).toBeLessThanOrEqual(8);
+    expect(long.every((t) => t.at >= 0 && t.at <= 1)).toBe(true);
   });
 });

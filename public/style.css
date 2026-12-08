@@ -375,9 +375,50 @@ button.primary {
   display: flex;
   align-items: center;
 }
-.zoomrow input[type="range"] {
+.zoomscale {
   flex: 1;
-  margin-left: 1rem;
+  min-width: 0;
+  margin: 0 0.75rem 0 1rem;
+}
+.zoomscale input[type="range"] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+#zoomticks {
+  position: relative;
+  height: 1.6rem;
+  font-family: var(--font-data);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+#zoomticks span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  padding-top: 0.5rem;
+  white-space: nowrap;
+}
+#zoomticks span::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 1px;
+  height: 0.45rem;
+  background: var(--color-grey);
+}
+#zoomticks .minor::before {
+  height: 0.25rem;
+}
+#recalibration {
+  margin-bottom: 1.5rem;
+}
+#zoomvalue {
+  min-width: 3.2rem;
+  text-align: right;
+  font-weight: bold;
 }
 .toggle {
   display: flex;
@@ -514,6 +555,16 @@ li button:active span {
   #date,
   #utc {
     display: none;
+  }
+  /* The scale needs the whole width: the switch gets its own line. */
+  .zoomrow {
+    flex-wrap: wrap;
+  }
+  .zoomrow .toggle {
+    width: 100%;
+  }
+  .zoomscale {
+    margin-left: 0;
   }
   .tabs {
     flex-wrap: nowrap;

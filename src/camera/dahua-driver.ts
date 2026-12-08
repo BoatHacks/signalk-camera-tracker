@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   CameraError,
   type CameraCaps,
@@ -32,6 +33,18 @@ const ZOOM_TABLE: readonly (readonly [arg: number, zoom: number])[] = [
   [112, 3.51],
   [128, 3.95],
 ];
+/** The camera answers a restart only when its self-check is over. */
+const RESTART_TIMEOUT_MS = 120_000;
+
+const md5 = (s: string) =>
+  createHash("md5").update(s).digest("hex").toUpperCase();
+
+interface RpcReply {
+  result?: unknown;
+  session?: string | number;
+  params?: { realm?: string; random?: string; encryption?: string };
+}
+
 /** Models whose siren has been heard to work; others are not offered one. */
 const SIREN_MODELS = new Set(["DH-SD3C405DB-GNY-A-PV"]);
 
@@ -95,6 +108,7 @@ const level = (v: number) =>
   Math.min(8, Math.max(1, Math.round(Math.abs(v) * 8)));
 
 export class DahuaDriver implements CameraDriver {
+  private readonly base: string;
   private readonly client: DigestClient;
   /** Motion commands: they take as long as the move, so need a longer timeout. */
   private readonly motion: DigestClient;
@@ -113,6 +127,7 @@ export class DahuaDriver implements CameraDriver {
     const base = /^https?:\/\//.test(config.address)
       ? config.address
       : `http://${config.address}`;
+    this.base = base;
     const client = (timeoutMs: number) =>
       new DigestClient(base, config.user, config.password, timeoutMs);
     this.client = client(opts.timeoutMs ?? 4000);
@@ -298,6 +313,100 @@ export class DahuaDriver implements CameraDriver {
     const run = this.sirenQueue.then(job, job);
     this.sirenQueue = run.catch(() => undefined);
     return run;
+  }
+
+  private async rpc(
+    path: string,
+    body: Record<string, unknown>,
+    timeoutMs = 4000,
+  ): Promise<RpcReply> {
+    let res: Response;
+    try {
+      res = await fetch(`${this.base}${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (e) {
+      const timeout = e instanceof Error && e.name === "TimeoutError";
+      throw new CameraError(
+        timeout ? "timeout" : "network",
+        timeout ? "camera did not answer" : "camera unreachable",
+      );
+    }
+    if (!res.ok)
+      throw new CameraError("http", `camera answered HTTP ${res.status}`);
+    return (await res.json().catch(() => ({}))) as RpcReply;
+  }
+
+  /**
+   * The camera's "PTZ Reboot". The CGI interface has no such command, so this
+   * goes through the JSON-RPC interface its own web page uses. Not to be
+   * confused with `ptz.reset`, which restores factory defaults.
+   */
+  async restartPtz(): Promise<void> {
+    const login = (password: string, extra: Record<string, unknown> = {}) => ({
+      method: "global.login",
+      params: {
+        userName: this.config.user,
+        password,
+        clientType: "Web3.0",
+        ...(password && { authorityType: "Default" }),
+      },
+      id: 1,
+      ...extra,
+    });
+    const challenge = await this.rpc("/RPC2_Login", login(""));
+    const { realm, random } = challenge.params ?? {};
+    if (!realm || !random) {
+      throw new CameraError("protocol", "camera offered no login challenge");
+    }
+    const secret = md5(
+      `${this.config.user}:${random}:${md5(`${this.config.user}:${realm}:${this.config.password}`)}`,
+    );
+    const granted = await this.rpc(
+      "/RPC2_Login",
+      login(secret, { session: challenge.session }),
+    );
+    if (granted.result !== true) {
+      throw new CameraError("auth", "camera refused the login");
+    }
+    const session = granted.session ?? challenge.session;
+    const call = (
+      method: string,
+      params: unknown,
+      extra: Record<string, unknown> = {},
+      timeoutMs?: number,
+    ) =>
+      this.rpc(
+        "/RPC2",
+        { method, params, session, id: 2, ...extra },
+        timeoutMs,
+      );
+    try {
+      const instance = await call("ptz.factory.instance", { channel: 0 });
+      if (typeof instance.result !== "number") {
+        throw new CameraError("protocol", "camera offers no PTZ control");
+      }
+      this.active = undefined;
+      this.generation += 1;
+      const done = await call(
+        "ptz.restartPtz",
+        null,
+        { object: instance.result },
+        RESTART_TIMEOUT_MS,
+      ).catch((e: unknown) => {
+        // Delivered; a camera still busy after this long is on its own.
+        if (e instanceof CameraError && e.code === "timeout") return undefined;
+        throw e;
+      });
+      if (done && done.result === false) {
+        throw new CameraError("protocol", "camera refused to restart PTZ");
+      }
+    } finally {
+      await call("global.logout", null).catch(() => undefined);
+    }
   }
 
   close(): void {

@@ -14,7 +14,18 @@ let refused = false;
 function reply(path: string, body: unknown): unknown {
   if (path.endsWith("environment/mode")) return { value: "night" };
   if (path === "/cameras") {
-    return [{ id: "mast", name: "Mast", mounting: { panSign: -1 }, session }];
+    return [
+      {
+        id: "mast",
+        name: "Mast",
+        canRecalibrate: true,
+        mounting: { panSign: -1 },
+        session,
+      },
+    ];
+  }
+  if (path.endsWith("/zoom") && body === undefined) {
+    return { zoom: 2, min: 1, max: 3 };
   }
   if (path === "/targets") {
     return [
@@ -188,6 +199,38 @@ describe("webapp", () => {
     el("showvideo").click();
     expect(el("videocard").hidden).toBe(false);
     expect(el("state").parentElement!.contains(el("video"))).toBe(true);
+  });
+
+  it("shows the camera's zoom on a numbered scale", async () => {
+    await vi.waitFor(() => expect(el("zoomvalue").textContent).toBe("2.0×"));
+    expect(el("zoomticks").textContent).toBe("1×1.5×2×2.5×3×");
+    expect(el<HTMLInputElement>("zoom").disabled).toBe(true);
+  });
+
+  it("zooms as the slider moves once automatic zoom is off", async () => {
+    const box = el<HTMLInputElement>("autozoom");
+    const slider = el<HTMLInputElement>("zoom");
+    box.checked = false;
+    box.dispatchEvent(new Event("change"));
+    await vi.waitFor(() => expect(sent("zoom")).toEqual([{ zoom: 0.5 }]));
+    slider.value = "2.5";
+    slider.dispatchEvent(new Event("input"));
+    await vi.waitFor(() => expect(sent("zoom").at(-1)).toEqual({ zoom: 0.75 }));
+    box.checked = true;
+    box.dispatchEvent(new Event("change"));
+    await vi.waitFor(() =>
+      expect(sent("zoom").at(-1)).toEqual({ zoom: "auto" }),
+    );
+  });
+
+  it("asks before recalibrating", async () => {
+    const confirm = vi.fn(() => false);
+    window.confirm = confirm;
+    el("recalibrate").click();
+    expect(sent("recalibrate")).toEqual([]);
+    confirm.mockReturnValue(true);
+    el("recalibrate").click();
+    await vi.waitFor(() => expect(sent("recalibrate")).toEqual([{}]));
   });
 
   it("stops and homes", async () => {

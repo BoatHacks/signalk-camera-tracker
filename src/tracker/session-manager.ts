@@ -45,6 +45,8 @@ export interface CameraSummary {
   backend: CameraConfig["backend"];
   hasPassword: boolean;
   homePreset?: string;
+  /** The camera can restart its PTZ drive. */
+  canRecalibrate: boolean;
   mounting: Mounting;
   session: TrackerSnapshot;
 }
@@ -52,6 +54,8 @@ export interface CameraSummary {
 /** A manual move that is not renewed within this time is stopped. */
 const JOG_TIMEOUT_MS = 1500;
 const ALERT_POLL_MS = 1000;
+/** A restart the camera refuses fails within this; later it runs on alone. */
+const RESTART_REPORT_MS = 3000;
 
 /** A request that cannot be carried out in the current situation. */
 export class UnavailableError extends Error {}
@@ -60,8 +64,18 @@ export interface Calibration extends PanZeroSolution {
   applied: boolean;
 }
 
+export interface ZoomInfo {
+  /** Magnification now, and the camera's range. */
+  zoom: number;
+  min: number;
+  max: number;
+}
+
 interface Entry {
   jogTimer?: NodeJS.Timeout;
+  /** Zoom set by hand; used for every target until automatic zoom returns. */
+  fixedZoom?: number;
+  recalibrating?: boolean;
   config: CameraConfig;
   driver: CameraDriver;
   tracker: Tracker;
@@ -97,6 +111,7 @@ export class SessionManager {
         settings,
         now: this.now,
         onChange: (s) => this.changed(s),
+        paused: () => this.entries.get(config.id)?.recalibrating === true,
         ...(deps.autoRun !== undefined && { autoRun: deps.autoRun }),
       });
       this.entries.set(config.id, { config, driver, tracker });
@@ -124,8 +139,11 @@ export class SessionManager {
 
   private view(snapshot: TrackerSnapshot): TrackerSnapshot {
     const id = snapshot.cameraId;
+    const entry = this.entries.get(id);
     return {
       ...snapshot,
+      ...(entry?.fixedZoom !== undefined && { fixedZoom: entry.fixedZoom }),
+      ...(entry?.recalibrating && { recalibrating: true }),
       ...(this.automatic.get(id) === "alert" && { collisionAlert: true }),
       ...(this.following(id) && { followClosest: true }),
     };
@@ -147,7 +165,7 @@ export class SessionManager {
     if (!entry) return;
     this.endJog(entry);
     this.automatic.set(id, why);
-    await entry.tracker.start(ref);
+    await entry.tracker.start(ref, entry.fixedZoom);
     this.deps.publish(this.view(entry.tracker.snapshot()));
   }
 
@@ -260,12 +278,13 @@ export class SessionManager {
   }
 
   cameras(): CameraSummary[] {
-    return [...this.entries.values()].map(({ config, tracker }) => ({
+    return [...this.entries.values()].map(({ config, tracker, driver }) => ({
       id: config.id,
       name: config.name,
       backend: config.backend,
       hasPassword: config.password !== "",
       ...(config.homePreset && { homePreset: config.homePreset }),
+      canRecalibrate: driver.restartPtz !== undefined,
       mounting: config.mounting,
       session: this.view(tracker.snapshot()),
     }));
@@ -281,8 +300,10 @@ export class SessionManager {
   }
 
   async track(id: string, ref: TargetRef, zoom?: number): Promise<void> {
-    this.entry(id);
+    const entry = this.entry(id);
     this.userTookOver(id);
+    if (zoom === undefined) delete entry.fixedZoom;
+    else entry.fixedZoom = zoom;
     await this.begin(id, ref, zoom);
   }
 
@@ -332,6 +353,7 @@ export class SessionManager {
     velocity: { pan: number; tilt: number },
   ): Promise<void> {
     const entry = this.entry(id);
+    this.ready(entry);
     this.userTookOver(id);
     if (entry.tracker.snapshot().state !== "idle") await this.stop(id);
     this.endJog(entry);
@@ -344,6 +366,84 @@ export class SessionManager {
       entry.driver.stop().catch(() => undefined);
     }, JOG_TIMEOUT_MS);
     await entry.driver.moveVelocity(velocity);
+  }
+
+  private ready(entry: Entry): void {
+    if (entry.recalibrating) {
+      throw new UnavailableError("the camera is recalibrating");
+    }
+  }
+
+  async zoomInfo(id: string): Promise<ZoomInfo> {
+    const { driver } = this.entry(id);
+    const [{ limits }, pose] = await Promise.all([
+      driver.caps(),
+      driver.pose(),
+    ]);
+    return { zoom: pose.zoom, min: limits.zoomMin, max: limits.zoomMax };
+  }
+
+  /**
+   * Zoom by hand (a fraction of the camera's range), or back to automatic with
+   * undefined. Tracking carries on; an idle camera zooms where it points.
+   */
+  async setZoom(id: string, fraction: number | undefined): Promise<void> {
+    const entry = this.entry(id);
+    this.ready(entry);
+    if (fraction === undefined) delete entry.fixedZoom;
+    else entry.fixedZoom = fraction;
+    const remembered = this.remembered.get(id);
+    if (remembered) {
+      if (fraction === undefined) delete remembered.zoom;
+      else remembered.zoom = fraction;
+      this.persist();
+    }
+    const { tracker, driver } = entry;
+    if (tracker.snapshot().state !== "idle") {
+      tracker.setZoom(fraction);
+    } else if (fraction !== undefined) {
+      const [{ limits }, pose] = await Promise.all([
+        driver.caps(),
+        driver.pose(),
+      ]);
+      await driver.moveAbsolute({
+        pan: Math.min(limits.panMax, Math.max(limits.panMin, pose.pan)),
+        tilt: Math.min(limits.tiltMax, Math.max(limits.tiltMin, pose.tilt)),
+        zoom: limits.zoomMin + fraction * (limits.zoomMax - limits.zoomMin),
+      });
+    }
+    this.deps.publish(this.view(tracker.snapshot()));
+  }
+
+  /**
+   * Restart the camera's PTZ drive. What is being tracked stays; the tracker
+   * waits and takes up again when the camera is done.
+   */
+  async recalibrate(id: string): Promise<void> {
+    const entry = this.entry(id);
+    const { driver, tracker } = entry;
+    if (!driver.restartPtz) {
+      throw new UnavailableError("this camera cannot recalibrate");
+    }
+    this.ready(entry);
+    this.endJog(entry);
+    entry.recalibrating = true;
+    this.deps.publish(this.view(tracker.snapshot()));
+    const done = driver.restartPtz().finally(() => {
+      delete entry.recalibrating;
+      tracker.resend();
+      this.deps.publish(this.view(tracker.snapshot()));
+    });
+    done.catch((e: unknown) => {
+      this.deps.onProblem?.(id, `recalibration failed: ${String(e)}`);
+    });
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([
+      done,
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, RESTART_REPORT_MS);
+      }),
+    ]).finally(() => clearTimeout(timer));
   }
 
   /** Pan zero from where the camera points now, which must be at the mark. */
@@ -387,6 +487,7 @@ export class SessionManager {
   /** Stop tracking and go to the home preset; rejects if the camera fails. */
   async home(id: string): Promise<void> {
     const { driver, config } = this.entry(id);
+    this.ready(this.entry(id));
     await this.stop(id);
     if (config.homePreset) await driver.gotoPreset(config.homePreset);
   }

@@ -65,5 +65,10 @@ export interface CameraDriver {
   hasSiren?(): Promise<boolean>;
   /** Start or stop the siren; it may sound until it is stopped. */
   siren?(on: boolean): Promise<void>;
+  /**
+   * Restart the pan, tilt and zoom drive so it finds its positions again.
+   * Resolves when the camera has finished, which can take a minute.
+   */
+  restartPtz?(): Promise<void>;
   close(): void;
 }

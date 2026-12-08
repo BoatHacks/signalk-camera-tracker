@@ -255,11 +255,33 @@ export async function loginStatus() {
   return res.ok ? res.json() : undefined;
 }
 
+/** Scale marks for a zoom slider: numbered ones and half steps between. */
+export function zoomTicks(min, max) {
+  const span = max - min;
+  if (!(span > 0)) return [];
+  const step = [0.5, 1, 2, 5, 10, 20].filter((s) => span / s <= 7)[0] || 50;
+  const ticks = [];
+  for (
+    let i = Math.ceil((min * 2) / step - 1e-9);
+    (i * step) / 2 <= max + 1e-9;
+    i++
+  ) {
+    const value = (i * step) / 2;
+    ticks.push({
+      value,
+      at: (value - min) / span,
+      label: i % 2 === 0 ? `${value}×` : "",
+    });
+  }
+  return ticks;
+}
+
 /** The session in one line, as shown over the picture. */
 export function stateText(session) {
   let text = session.error
     ? `${session.state}: ${session.error}`
     : session.state;
+  if (session.recalibrating) text = "recalibrating";
   if (session.collisionAlert) text = `COLLISION ALERT: ${text}`;
   return session.attitude && session.attitude !== "ok"
     ? `${text} (no roll/pitch correction)`

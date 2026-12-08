@@ -14,7 +14,7 @@ A Signal K server plugin that keeps boat-mounted pan-tilt-zoom (PTZ) cameras poi
 ## What it does
 
 - Tracks one target per camera, for any number of cameras
-- **Webapp** (Webapps → Camera Tracker): picture, target list, track / stop / home, manual moves, mounting calibration
+- **Webapp** (Webapps → Camera Tracker): picture, target list, track / stop / home, manual moves, live zoom, mounting calibration, PTZ recalibration (Dahua)
 - **Freeboard-SK extension**: panel, "Point camera here" on vessels and chart points, and a field-of-view overlay (needs a Freeboard-SK that supports [plotter extensions](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md); not yet tried in one)
 - Returns to a home preset when the target stays lost
 - **Always follow the closest vessel** (per camera, in Plugin Config and the webapp)

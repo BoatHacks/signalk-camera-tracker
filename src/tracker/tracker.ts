@@ -38,6 +38,10 @@ export interface TrackerSnapshot {
   collisionAlert?: boolean;
   /** "Follow the closest vessel" is in charge of the target. */
   followClosest?: boolean;
+  /** Zoom set by hand, as a fraction of the camera's range; absent = automatic. */
+  fixedZoom?: number;
+  /** The camera is restarting its PTZ drive and takes no moves. */
+  recalibrating?: boolean;
   updatedAt: number;
 }
 
@@ -53,6 +57,8 @@ export interface TrackerDeps {
   onChange?: (snapshot: TrackerSnapshot) => void;
   /** Run the control loop on a timer after start(). Tests turn this off and call tick(). */
   autoRun?: boolean;
+  /** True while the camera must be left alone. */
+  paused?: () => boolean;
 }
 
 /** A hung control step older than this stops the camera. */
@@ -157,6 +163,17 @@ export class Tracker {
     await Promise.resolve();
   }
 
+  /** Change between fixed and automatic zoom while tracking. */
+  setZoom(zoom: number | undefined): void {
+    this.zoomFraction = zoom;
+    this.resend();
+  }
+
+  /** Command the camera again on the next step, however small the change. */
+  resend(): void {
+    if (this.lastCommand) this.lastCommand.partial = true;
+  }
+
   /** Stop tracking, stop the camera and go idle. */
   async stop(): Promise<void> {
     this.unschedule();
@@ -243,6 +260,7 @@ export class Tracker {
   /** One control step. Never throws; overlapping calls are skipped. */
   async tick(): Promise<void> {
     if (!this.ref || this.state === "idle" || this.ticking) return;
+    if (this.deps.paused?.()) return;
     this.ticking = true;
     this.tickStartedAt = Date.now();
     const generation = this.generation;

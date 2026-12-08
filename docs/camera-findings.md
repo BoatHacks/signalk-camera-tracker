@@ -168,3 +168,12 @@ How loud this is from the masthead is unknown.
 
 Overlay tests also left hidden, blank text slots and `ShapType` / `FontColorType` entries
 in `VideoWidget`.
+
+## Recalibrating the PTZ drive
+
+- The CGI interface has no command for it: `ptz.cgi?action=restart` answers `501 Not Implemented`.
+- The camera's web page uses JSON-RPC: log in at `/RPC2_Login`, then call `ptz.factory.instance`
+  (channel 0) and `ptz.restartPtz` ("PTZ Reboot") at `/RPC2`.
+- The self-check takes about 40-60 s. The reply arrives only when it is over, the camera ends near
+  pan 180, tilt 0, and the presets are unchanged.
+- Its neighbour `ptz.reset` restores PTZ factory defaults. The plugin never calls it.

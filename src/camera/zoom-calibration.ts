@@ -65,6 +65,7 @@ export function calibrateZoom(
     snapshot: () => driver.snapshot(),
     ...(driver.hasSiren && { hasSiren: () => driver.hasSiren!() }),
     ...(driver.siren && { siren: (on: boolean) => driver.siren!(on) }),
+    ...(driver.restartPtz && { restartPtz: () => driver.restartPtz!() }),
     close: () => driver.close(),
   };
 }

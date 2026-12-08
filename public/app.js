@@ -21,6 +21,7 @@ import {
   stateText,
   themeFor,
   updateList,
+  zoomTicks,
 } from "./lib.js";
 
 const $ = (id) => document.getElementById(id);
@@ -70,8 +71,68 @@ async function control(busy, action) {
 const camera = () => cameras.find((c) => c.id === selected);
 const path = (action) => `/cameras/${encodeURIComponent(selected)}/${action}`;
 
-const zoomChoice = () =>
-  $("autozoom").checked ? "auto" : Number($("zoom").value);
+/** The slider shows magnification; the server takes a fraction of the range. */
+function zoomFraction() {
+  const slider = $("zoom");
+  const min = Number(slider.min);
+  const span = Number(slider.max) - min;
+  return Math.min(1, Math.max(0, (Number(slider.value) - min) / span));
+}
+
+const zoomChoice = () => ($("autozoom").checked ? "auto" : zoomFraction());
+
+let zoomWanted;
+let zoomSending = false;
+let zoomHeld = 0;
+let zoomRange = "";
+
+/** One request at a time, always with the latest wish: a drag sends many. */
+async function sendZoom(zoom) {
+  zoomWanted = zoom;
+  if (zoomSending) return;
+  zoomSending = true;
+  while (zoomWanted !== undefined) {
+    const next = zoomWanted;
+    zoomWanted = undefined;
+    await control("", () => api(path("zoom"), { zoom: next }));
+  }
+  zoomSending = false;
+  // The camera needs a moment before its reading is worth showing.
+  zoomHeld = Date.now() + 1500;
+}
+
+function buildZoomScale(min, max) {
+  const range = `${min}:${max}`;
+  if (range === zoomRange) return;
+  zoomRange = range;
+  $("zoom").min = String(min);
+  $("zoom").max = String(max);
+  const scale = $("zoomticks");
+  scale.textContent = "";
+  for (const tick of zoomTicks(min, max)) {
+    const mark = document.createElement("span");
+    mark.textContent = tick.label;
+    if (!tick.label) mark.className = "minor";
+    // The thumb's centre travels from half its width to the far end less that.
+    mark.style.left = `calc(${tick.at * 100}% + ${0.625 - tick.at * 1.25}rem)`;
+    scale.appendChild(mark);
+  }
+}
+
+const showZoomValue = (zoom) => {
+  $("zoomvalue").textContent = `${zoom.toFixed(1)}×`;
+};
+
+async function loadZoom() {
+  const id = selected;
+  const info = await api(path("zoom"));
+  if (id !== selected || !(info.max > info.min)) return;
+  buildZoomScale(info.min, info.max);
+  // Never pull the slider out from under a finger.
+  if (zoomSending || Date.now() < zoomHeld) return;
+  $("zoom").value = String(info.zoom);
+  showZoomValue(info.zoom);
+}
 
 const track = (target) =>
   control("Starting…", async () => {
@@ -81,6 +142,11 @@ const track = (target) =>
 function show(session) {
   $("state").textContent = stateText(session);
   $("followclosest").checked = session.followClosest === true;
+  if (session.state !== "offline" && !zoomSending) {
+    const auto = session.fixedZoom === undefined;
+    $("autozoom").checked = auto;
+    $("zoom").disabled = auto;
+  }
   const theme = session.collisionAlert ? "theme-red" : themeFor(session.state);
   $("view").className = $("videocard").className = `panel ${theme}`;
   $("target").textContent = (session.target && session.target.label) || "-";
@@ -137,8 +203,12 @@ function select(id) {
   for (const button of Array.from($("cameras").children)) {
     button.setAttribute("aria-pressed", String(button.dataset.id === id));
   }
+  zoomRange = "";
+  zoomHeld = 0;
+  $("recalibration").hidden = !camera().canRecalibrate;
   show(camera().session);
   void loadUnits();
+  void loadZoom().catch(() => undefined);
 }
 
 async function loadCameras() {
@@ -362,6 +432,18 @@ $("followclosest").onchange = () => {
 };
 $("autozoom").onchange = () => {
   $("zoom").disabled = $("autozoom").checked;
+  void sendZoom(zoomChoice());
+};
+$("zoom").oninput = () => {
+  zoomHeld = Date.now() + 1500;
+  showZoomValue(Number($("zoom").value));
+  if (!$("autozoom").checked) void sendZoom(zoomFraction());
+};
+$("recalibrate").onclick = () => {
+  if (!window.confirm("Recalibrate? The camera swings for about a minute.")) {
+    return;
+  }
+  void attempt(async () => show(await api(path("recalibrate"), {})));
 };
 $("trackpos").onclick = () => {
   const position = parseLatLon($("lat").value, $("lon").value);
@@ -396,6 +478,9 @@ void attempt(loadCameras).then(() => {
   void poll();
   every(5000, async () => {
     if (selected) await loadTargets();
+  });
+  every(1500, async () => {
+    if (selected) await loadZoom();
   });
   every(700, async () => {
     // No snapshots while hidden: they load the camera and the link.

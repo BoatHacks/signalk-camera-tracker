@@ -328,3 +328,24 @@ describe("siren", () => {
     await fake.close();
   });
 });
+
+describe("restartPtz", () => {
+  it("logs in and restarts the drive, never restoring defaults", async () => {
+    await driver.restartPtz();
+    expect(fake.rpc).toEqual([
+      "global.login",
+      "global.login",
+      "ptz.factory.instance",
+      "ptz.restartPtz",
+      "global.logout",
+    ]);
+  });
+
+  it("reports a refused login", async () => {
+    const d = new DahuaDriver(config({ password: "nope" }), {
+      timeoutMs: 1000,
+    });
+    await expect(d.restartPtz()).rejects.toMatchObject({ code: "auth" });
+    expect(fake.rpc).not.toContain("ptz.restartPtz");
+  });
+});
