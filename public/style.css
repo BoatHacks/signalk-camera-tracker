@@ -167,7 +167,8 @@ h1 {
 .panel > * {
   position: relative;
 }
-#offline {
+#offline,
+#readonly {
   margin-bottom: 1rem;
 }
 #message {

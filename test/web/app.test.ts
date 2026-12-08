@@ -9,6 +9,7 @@ const posts: { path: string; body: unknown }[] = [];
 const session = { cameraId: "mast", state: "idle", updatedAt: 0 };
 
 let down = false;
+let refused = false;
 
 function reply(path: string, body: unknown): unknown {
   if (path.endsWith("environment/mode")) return { value: "night" };
@@ -65,6 +66,13 @@ beforeAll(async () => {
     const body: unknown = init?.body ? JSON.parse(init.body) : undefined;
     if (body !== undefined) posts.push({ path, body });
     const failed = down && path.endsWith("/session");
+    if (refused && body !== undefined) {
+      return Promise.resolve({
+        ok: false,
+        status: 401,
+        json: () => Promise.resolve({}),
+      });
+    }
     return Promise.resolve({
       ok: !failed,
       status: failed ? 503 : 200,
@@ -215,5 +223,14 @@ describe("webapp", () => {
     expect(confirm).toHaveBeenCalled();
     await vi.waitFor(() => expect(apply.disabled).toBe(true));
     expect(el("calibration").textContent).toContain("Applied");
+  });
+
+  // Last: the page stays view-only afterwards.
+  it("says why the controls go when a command is refused", async () => {
+    expect(el("readonly").hidden).toBe(true);
+    refused = true;
+    el("stop").click();
+    await vi.waitFor(() => expect(el("readonly").hidden).toBe(false));
+    expect(document.body.classList.contains("readonly")).toBe(true);
   });
 });

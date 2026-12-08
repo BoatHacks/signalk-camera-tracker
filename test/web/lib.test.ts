@@ -3,6 +3,7 @@ import {
   backoffDelay,
   formatClock,
   formatDate,
+  isReadOnly,
   parseFormula,
   themeFor,
   updateList,
@@ -175,5 +176,22 @@ describe("formatDate", () => {
     const ms = Date.parse("2026-12-07T23:30:00Z");
     expect(formatDate(ms)).toBe("2026-12-07");
     expect(formatDate(ms, 100)).toBe("2026-12-08");
+  });
+});
+
+describe("isReadOnly", () => {
+  const on = { authenticationRequired: true };
+  it("is true without a login that may write", () => {
+    expect(isReadOnly({ ...on, status: "notLoggedIn" })).toBe(true);
+    expect(
+      isReadOnly({ ...on, status: "loggedIn", userLevel: "readonly" }),
+    ).toBe(true);
+  });
+  it("is false for writers and for a server without security", () => {
+    expect(
+      isReadOnly({ ...on, status: "loggedIn", userLevel: "readwrite" }),
+    ).toBe(false);
+    expect(isReadOnly({ authenticationRequired: false })).toBe(false);
+    expect(isReadOnly(undefined)).toBe(false);
   });
 });

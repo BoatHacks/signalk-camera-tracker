@@ -45,3 +45,5 @@ export function stateText(session: {
   attitude?: string;
   collisionAlert?: boolean;
 }): string;
+export function isReadOnly(login?: unknown): boolean;
+export function loginStatus(): Promise<unknown>;

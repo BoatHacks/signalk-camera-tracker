@@ -9,6 +9,8 @@ import {
   formatBearing,
   formatClock,
   formatDate,
+  isReadOnly,
+  loginStatus,
   formatRange,
   jogVector,
   loadWaypoints,
@@ -42,6 +44,13 @@ async function attempt(action) {
   }
 }
 
+/** Say why the controls are gone: vanishing without a word reads as a bug. */
+function setReadOnly(readOnly) {
+  document.body.classList.toggle("readonly", readOnly);
+  $("readonly").hidden = !readOnly;
+  if (readOnly) selectTab("targets");
+}
+
 /** A request that moves the camera; read-only users lose the controls. */
 async function control(busy, action) {
   say(busy);
@@ -50,8 +59,7 @@ async function control(busy, action) {
     say("");
   } catch (e) {
     if (e.status === 401 || e.status === 403) {
-      document.body.classList.add("readonly");
-      selectTab("targets");
+      setReadOnly(true);
     }
     say(e.message);
   }
@@ -360,6 +368,11 @@ for (const button of Array.from(document.querySelectorAll("[data-jog]"))) {
 }
 window.addEventListener("blur", () => endJog());
 
+// Ask up front, so nobody presses a button that is going to be refused.
+every(30000, async () => {
+  const login = await loginStatus();
+  if (login) setReadOnly(isReadOnly(login));
+});
 every(30000, async () => {
   await applyMode(document.documentElement);
   const offset = await selfValue("environment/time/timezoneOffset");

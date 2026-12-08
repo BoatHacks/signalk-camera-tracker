@@ -227,6 +227,22 @@ export async function api(path, body) {
   return data;
 }
 
+/** True when the server's login status says commands will be refused. */
+export function isReadOnly(login) {
+  return Boolean(
+    login &&
+    login.authenticationRequired &&
+    (login.status !== "loggedIn" || login.userLevel === "readonly"),
+  );
+}
+
+export async function loginStatus() {
+  const res = await fetch("/skServer/loginStatus", {
+    credentials: "same-origin",
+  });
+  return res.ok ? res.json() : undefined;
+}
+
 /** The session in one line, as shown over the picture. */
 export function stateText(session) {
   let text = session.error
