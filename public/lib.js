@@ -59,6 +59,18 @@ export function formatRange(metres, units) {
     : `${three(metres / 1000)} km`;
 }
 
+/** A speed in the server's display unit, or else in knots. */
+export function formatSpeed(metresPerSecond, units) {
+  if (!Number.isFinite(metresPerSecond)) return "-";
+  if (units && units.formula && units.formula !== "value" && units.symbol) {
+    const convert = parseFormula(units.formula);
+    if (convert) {
+      return `${convert(metresPerSecond).toFixed(1)} ${units.symbol}`;
+    }
+  }
+  return `${(metresPerSecond * 1.943844).toFixed(1)} kn`;
+}
+
 export function formatBearing(radians) {
   const degrees = Math.round((radians * 180) / Math.PI);
   return `${String(((degrees % 360) + 360) % 360).padStart(3, "0")}°`;

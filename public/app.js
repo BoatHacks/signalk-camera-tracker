@@ -12,6 +12,7 @@ import {
   isReadOnly,
   loginStatus,
   formatRange,
+  formatSpeed,
   jogVector,
   loadWaypoints,
   parseLatLon,
@@ -27,6 +28,7 @@ let cameras = [];
 let selected;
 let jogTimer;
 let rangeUnits;
+let speedUnits;
 let clockOffset;
 let updatedAt;
 let failures = 0;
@@ -124,6 +126,8 @@ async function loadUnits() {
     `sensors/cameraTracker/${encodeURIComponent(selected)}/range/meta`,
   );
   rangeUnits = meta && meta.displayUnits;
+  const speed = await selfValue("navigation/speedOverGround/meta");
+  speedUnits = speed && speed.displayUnits;
 }
 
 function select(id) {
@@ -188,8 +192,17 @@ async function loadTargets() {
     (node, t) => {
       if (!t) return;
       node.querySelector("strong").textContent = t.label;
-      node.querySelector("span").textContent =
-        `${t.kind === "fused" ? "radar" : "AIS"} · ${formatRange(t.range, rangeUnits)} · ${formatBearing(t.bearing)} · ${formatAge(t.ageMs)}`;
+      const details = [
+        t.kind === "fused" ? "radar" : "AIS",
+        formatRange(t.range, rangeUnits),
+        formatBearing(t.bearing),
+      ];
+      // Left out when the vessel reports none: 0.0 would claim it is still.
+      if (t.speed !== undefined) {
+        details.push(formatSpeed(t.speed, speedUnits));
+      }
+      details.push(formatAge(t.ageMs));
+      node.querySelector("span").textContent = details.join(" · ");
     },
   );
 }

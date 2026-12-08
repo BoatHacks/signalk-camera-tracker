@@ -52,6 +52,8 @@ export interface Candidate {
   bearing: number;
   ageMs: number;
   length?: number;
+  /** Over ground, m/s, as reported with the position. */
+  speed?: number;
   /** For an AIS vessel: the sensor target linked to it. */
   fusedWith?: string;
 }
@@ -251,6 +253,19 @@ export class TargetSource {
     };
   }
 
+  /** Reported speed, unless it is much older or newer than the position. */
+  private speed(navigation: unknown): { speed?: number } {
+    const nav = isRecord(navigation) ? navigation : {};
+    const sog = numberLeaf(nav.speedOverGround);
+    if (!sog) return {};
+    const at = positionLeaf(nav.position)?.timestampMs;
+    const apart =
+      at !== undefined && sog.timestampMs !== undefined
+        ? Math.abs(sog.timestampMs - at)
+        : 0;
+    return apart <= MOTION_MAX_LAG_MS ? { speed: sog.value } : {};
+  }
+
   /** Vessels and sensor targets around own ship, nearest first; a fused pair is listed once. */
   listCandidates(nowMs: number): Candidate[] {
     const own = positionLeaf(this.api.getSelfPath("navigation.position"));
@@ -279,6 +294,7 @@ export class TargetSource {
           bearing: initialBearing(own.position, r.position),
           ageMs: r.ageMs,
           ...(meta.length !== undefined && { length: meta.length }),
+          ...this.speed(node.navigation),
         };
         out.push(c);
         byVessel.set(id, c);
@@ -299,6 +315,10 @@ export class TargetSource {
         const partner = linked ? byVessel.get(linked) : undefined;
         if (partner) {
           partner.fusedWith = id;
+          Object.assign(partner, {
+            ...this.speed(node.navigation),
+            ...(partner.speed !== undefined && { speed: partner.speed }),
+          });
           continue;
         }
         out.push({
@@ -308,6 +328,7 @@ export class TargetSource {
           range: distance(own.position, r.position),
           bearing: initialBearing(own.position, r.position),
           ageMs: r.ageMs,
+          ...this.speed(node.navigation),
         });
       }
     }

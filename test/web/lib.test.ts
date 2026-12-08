@@ -3,6 +3,7 @@ import {
   backoffDelay,
   formatClock,
   formatDate,
+  formatSpeed,
   isReadOnly,
   parseFormula,
   themeFor,
@@ -193,5 +194,14 @@ describe("isReadOnly", () => {
     ).toBe(false);
     expect(isReadOnly({ authenticationRequired: false })).toBe(false);
     expect(isReadOnly(undefined)).toBe(false);
+  });
+});
+
+describe("formatSpeed", () => {
+  it("uses the server's unit, or knots", () => {
+    expect(formatSpeed(5)).toBe("9.7 kn");
+    expect(formatSpeed(5, { formula: "value * 3.6", symbol: "km/h" })).toBe(
+      "18.0 km/h",
+    );
   });
 });

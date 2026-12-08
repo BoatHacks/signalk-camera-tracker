@@ -89,7 +89,7 @@ Signal K PUT handlers on `vessels.self` (names provisional):
 - `sensors.cameraTracker.<cameraId>.track` — value `{ "target": { "kind": "ais"|"fused"|"position", "id": "...", "position": {...} }, "zoom": "auto"|<0..1> }`.
 - `sensors.cameraTracker.<cameraId>.stop`
 - `sensors.cameraTracker.<cameraId>.home`
-- Plugin REST routes under `/plugins/signalk-camera-tracker/`: `GET /cameras`, `GET /cameras/:id/session`, `GET /targets` (candidates), `GET /cameras/:id/snapshot`, `POST /cameras/:id/track|stop|home|move|follow-closest`, `POST /cameras/:id/calibrate-offset` (admin only). A manual `move` stops by itself after 1.5 s unless renewed. Reading needs read access and control needs write access, on servers that support per-route access levels; older servers keep all of them admin-only.
+- Plugin REST routes under `/plugins/signalk-camera-tracker/`: `GET /cameras`, `GET /cameras/:id/session`, `GET /targets` (candidates, with speed over ground where reported), `GET /cameras/:id/snapshot`, `POST /cameras/:id/track|stop|home|move|follow-closest`, `POST /cameras/:id/calibrate-offset` (admin only). A manual `move` stops by itself after 1.5 s unless renewed. Reading needs read access and control needs write access, on servers that support per-route access levels; older servers keep all of them admin-only.
 
 ### 6.2 Events / Streaming
 

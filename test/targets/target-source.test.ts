@@ -215,6 +215,24 @@ describe("TargetSource fused", () => {
 });
 
 describe("listCandidates", () => {
+  it("gives a speed only if it belongs to the position", () => {
+    const position = leaf({ latitude: 40.65, longitude: 0.6 }, 1);
+    const d = data({
+      targets: {
+        "radar:moving": {
+          navigation: { position, speedOverGround: leaf(3.2, 1) },
+        },
+        "radar:old": {
+          navigation: { position, speedOverGround: leaf(3.2, 600) },
+        },
+      },
+    });
+    const list = new TargetSource(d, SETTINGS).listCandidates(NOW);
+    const of = (id: string) => list.find((c) => c.id === id)!;
+    expect(of("radar:moving").speed).toBe(3.2);
+    expect(of("radar:old")).not.toHaveProperty("speed");
+  });
+
   it("lists vessels and targets by range and shows a fused pair once", () => {
     const d = data({
       targets: {

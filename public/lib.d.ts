@@ -47,3 +47,4 @@ export function stateText(session: {
 }): string;
 export function isReadOnly(login?: unknown): boolean;
 export function loginStatus(): Promise<unknown>;
+export function formatSpeed(metresPerSecond: number, units?: unknown): string;
