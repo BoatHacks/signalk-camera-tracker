@@ -26,6 +26,8 @@ export const SCHEMA_DEFAULTS: PluginSettings = {
   resumeTracking: false,
   alertLevel: "alarm",
   sirenSeconds: 3,
+  pictureMaxGigabytes: 2,
+  pictureMaxDays: 90,
 };
 
 const ALERT_LEVELS = ["alarm", "warn", "alert"] as const;
@@ -97,6 +99,16 @@ const RANGES: Record<NumericKey, { min: number; max: number; title: string }> =
       min: 1,
       max: 10,
       title: "Siren duration on a collision alert (s)",
+    },
+    pictureMaxGigabytes: {
+      min: 0.1,
+      max: 100,
+      title: "Most disk space for pictures (GB); the oldest are deleted first",
+    },
+    pictureMaxDays: {
+      min: 1,
+      max: 3650,
+      title: "Delete pictures older than (days), except kept ones",
     },
   };
 
@@ -239,6 +251,7 @@ function parseCamera(
     trackAlerts: raw.trackAlerts === true,
     siren: raw.siren === true,
     caption: raw.caption === true,
+    pictureAlerts: raw.pictureAlerts === true,
   };
   const profile = str(raw.profile);
   if (profile) camera.profile = profile;
@@ -370,6 +383,13 @@ export function buildSchema() {
               title: "Write a caption onto the picture",
               description:
                 "Name and MMSI of the tracked target; motion and closest approach during a collision alert. It appears in every stream and recording. On the Dahua backend it uses the camera's second custom title, and the date and time change size with it.",
+              default: false,
+            },
+            pictureAlerts: {
+              type: "boolean" as const,
+              title: "Save pictures of a collision alert",
+              description:
+                "Needs tracking of collision alerts. One picture when the camera reaches the vessel and one 30 s later. Pictures hold your position and navigation data.",
               default: false,
             },
             backend: {

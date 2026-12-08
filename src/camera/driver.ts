@@ -54,6 +54,14 @@ export interface Caption {
 /** What a driver needs to change or remove its caption; the caller stores it. */
 export type CaptionMemo = Record<string, string>;
 
+/** What a camera is, for a picture's EXIF. */
+export interface CameraInfo {
+  make?: string;
+  model?: string;
+  /** Focal length at the widest zoom, millimetres, where known. */
+  focalWideMm?: number;
+}
+
 export interface CameraDriver {
   caps(): Promise<CameraCaps>;
   /**
@@ -80,6 +88,7 @@ export interface CameraDriver {
    * Resolves when the camera has finished, which can take a minute.
    */
   restartPtz?(): Promise<void>;
+  info?(): Promise<CameraInfo>;
   /** Note what writing a caption will change. */
   captionPrepare?(): Promise<CaptionMemo>;
   /** Write a caption onto the picture, or remove it. Returns the new memo. */

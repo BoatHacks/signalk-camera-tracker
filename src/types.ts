@@ -61,6 +61,8 @@ export interface CameraConfig {
   trackAlerts?: boolean;
   /** Sound the siren when starting on a collision alert. */
   siren?: boolean;
+  /** Save pictures of a collision alert. */
+  pictureAlerts?: boolean;
   /** Write what the camera is looking at onto its picture. */
   caption?: boolean;
   /** Corrects the camera's zoom reading; rising in both values. */
@@ -89,6 +91,8 @@ export interface PluginSettings {
   /** Lowest collision-alert level that cameras respond to. */
   alertLevel: "alert" | "warn" | "alarm";
   sirenSeconds: number;
+  pictureMaxGigabytes: number;
+  pictureMaxDays: number;
 }
 
 export type SessionState =

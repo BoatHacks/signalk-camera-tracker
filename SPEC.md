@@ -67,6 +67,10 @@ A camera that responds to alerts starts a session on the alerting vessel, marked
 
 While a camera with the caption switched on is acquiring, tracking, out of range or lost, its picture shows that state and the target's name and MMSI; during a collision alert, state, name, range, true bearing, speed, CPA and TCPA, in a larger font where the camera allows. Otherwise it shows nothing. The webapp's state label over the video is hidden while the caption carries the state. Written at most every 2 s, removed when tracking ends and on plugin stop, and a caption left over from a crash is removed at the next start.
 
+### 3.6 Pictures
+
+A picture is taken on request, or for a collision alert when the camera reaches the vessel and 30 s later (per camera, off). It is one JPEG with EXIF; the EXIF comment holds, as ASCII JSON, the reason, camera pose, range and bearing, own `navigation` values and the target's details, shortened if it would not fit. The oldest are deleted beyond the size and age limits (2 GB, 90 days), except kept ones; nothing is saved with less than 500 MB free.
+
 ## 4. Data Model
 
 - **Camera config**: id, name, ONVIF address, credentials reference, profile token, mounting {antenna offsets x/y (m), height above waterline (m), pan-zero offset (deg), pan direction sign}, limits (read from camera or overridden), home preset token.
@@ -155,7 +159,7 @@ The dead-band and zoom fill fraction are the least certain and should be tuned a
 
 - Several simultaneous targets per camera (e.g. the camera alternating between targets).
 - Camera video analytics (the camera's own auto-tracking) as a fallback.
-- Recording or snapshots on events (CPA alarms etc.).
+- Video recording on events.
 - Focus-based range estimates.
 - Horizon overlay on the video.
 

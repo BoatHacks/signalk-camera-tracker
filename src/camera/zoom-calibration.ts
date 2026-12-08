@@ -72,6 +72,7 @@ export function calibrateZoom(
     ...(driver.caption && {
       caption: (content, memo) => driver.caption!(content, memo),
     }),
+    ...(driver.info && { info: () => driver.info!() }),
     close: () => driver.close(),
   };
 }

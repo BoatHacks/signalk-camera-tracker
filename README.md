@@ -35,6 +35,14 @@ The webapp and the Freeboard panel are written for Chromium 69 (Navico and B&G d
 
 With this switched on, the camera follows the nearest AIS vessel or radar target in the target list (within **List targets within this range**). It changes only to a vessel at least 20% closer, and after at least 10 s. Moored neighbours count like any other vessel. Stop, Home, a manual move or choosing a target pauses it until you switch it on again or the plugin restarts. A collision alert takes priority.
 
+## Pictures
+
+**Take picture** saves what the camera sees on the Signal K server; **Save pictures of a collision alert** (per camera, off) takes one when the camera reaches the vessel and one 30 s later. The **Pictures** tab shows them, with keep, download and delete.
+
+Each picture is a single JPEG with EXIF: time, own position, camera height, speed and course, the direction the camera looked, the target's position, bearing and distance, and the camera's make and model. Its EXIF comment is JSON with own navigation data and what Signal K knows about the target. Values that are not known are left out; exposure data is not available. **A picture you share takes your position and navigation data with it**, and some apps strip EXIF.
+
+The oldest pictures are deleted beyond 2 GB or 90 days (both settings), except kept ones, and nothing is saved with less than 500 MB free. They are never uploaded anywhere.
+
 ## Caption on the picture
 
 Switch on **Write a caption onto the picture** for a camera, and it shows what the camera is doing in its own video, so every stream and recording has it: the state (acquiring, tracking, out-of-range or lost), name and MMSI in a small font, or during a collision alert the state, name, range, true bearing, speed, CPA and TCPA in the camera's normal size. The webapp then drops its own state label from the picture; it keeps it when idle, on errors and for cameras without a caption. Distances are in metres below a nautical mile.
@@ -61,6 +69,8 @@ sensors.cameraTracker.<id>.home
 ```
 
 `kind` is `ais` (MMSI or vessel id), `fused` (a `targets.*` id) or `position` (`"position": { "latitude": …, "longitude": … }`). `zoom` is `"auto"` or 0 to 1.
+
+Routes for pictures: `POST /cameras/<id>/pictures`, `GET /pictures[?before=<id>]`, `GET /pictures/<date>/<name>`, `POST .../keep {keep}`, `POST .../delete`.
 
 Published paths: `sensors.cameraTracker.<id>.state | targetId | pan | tilt | zoom | bearing | range | collisionAlert` (angles in radians), and `notifications.sensors.cameraTracker.<id>` when a target is lost or out of reach or the camera fails.
 

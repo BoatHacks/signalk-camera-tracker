@@ -2,6 +2,7 @@ import type { CameraConfig } from "../types.js";
 import {
   CameraError,
   type CameraCaps,
+  type CameraInfo,
   type Caption,
   type CaptionMemo,
   type CameraDriver,
@@ -146,6 +147,19 @@ export class OnvifDriver implements CameraDriver {
     const token = own && attribute(own, "VideoSourceConfiguration", "token");
     if (!token) throw new CameraError("protocol", "camera has no text overlay");
     return token;
+  }
+
+  async info(): Promise<CameraInfo> {
+    const xml = await this.soap.call(
+      "/onvif/device_service",
+      "<tds:GetDeviceInformation/>",
+    );
+    const make = element(xml, "Manufacturer");
+    const model = element(xml, "Model");
+    return {
+      ...(make && { make: unescapeXml(make) }),
+      ...(model && { model: unescapeXml(model) }),
+    };
   }
 
   captionPrepare(): Promise<CaptionMemo> {

@@ -60,6 +60,7 @@
           <div class="actions" data-write>
             <button id="stop" class="primary">Stop</button>
             <button id="home">Home</button>
+            <button id="shoot">Take picture</button>
           </div>
           <div class="zoomrow" data-write>
             <label class="toggle"
@@ -107,6 +108,14 @@
               aria-selected="false"
             >
               Position
+            </button>
+            <button
+              role="tab"
+              id="tab-pictures"
+              aria-controls="panel-pictures"
+              aria-selected="false"
+            >
+              Pictures
             </button>
             <button
               role="tab"
@@ -160,6 +169,19 @@
             /></label>
             <div class="actions" data-write>
               <button id="trackpos">Track position</button>
+            </div>
+          </div>
+
+          <div
+            id="panel-pictures"
+            role="tabpanel"
+            aria-labelledby="tab-pictures"
+            hidden
+          >
+            <p id="nopictures" class="note" hidden>No pictures yet.</p>
+            <ul id="pictures"></ul>
+            <div class="actions">
+              <button id="olderpictures" hidden>Older</button>
             </div>
           </div>
 

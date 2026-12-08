@@ -108,7 +108,10 @@ describe("the comment", () => {
   });
 
   it("drops times and sources, then the values, to fit", () => {
-    const some = JSON.parse(commentFor(big(800))) as Record<string, never>;
+    const some = JSON.parse(commentFor(big(800))) as {
+      shortened: string;
+      navigation: Record<string, unknown>;
+    };
     expect(some.shortened).toBe("times and sources left out");
     expect(some.navigation["path0"]).toEqual({ value: 1 });
     const huge = commentFor(big(6000));

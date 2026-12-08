@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { CameraError } from "../camera/driver.js";
 import { isRecord } from "../signalk.js";
 import {
@@ -12,6 +13,7 @@ import { parseTrackRequest } from "./requests.js";
 
 interface Request {
   params: Record<string, string>;
+  query?: Record<string, unknown>;
   body?: unknown;
 }
 
@@ -83,6 +85,55 @@ export function registerRoutes(
   read.get(
     "/cameras",
     running((m, _req, res) => res.json(m.cameras())),
+  );
+  /** `<date>/<name>` of the picture a request is about. */
+  const picture = (req: Request) =>
+    `${req.params.date ?? ""}/${req.params.name ?? ""}`;
+  const found = (res: Response, ok: boolean) => {
+    if (ok) res.json({});
+    else res.status(404).json({ message: "no such picture" });
+  };
+
+  write.post(
+    "/cameras/:id/pictures",
+    forCamera(async (m, id, _req, res) =>
+      res.json({ id: await m.takePicture(id) }),
+    ),
+  );
+  read.get(
+    "/pictures",
+    running(async (m, req, res) => {
+      const before = req.query?.before;
+      res.json(
+        (await m.pictures?.list(
+          typeof before === "string" ? before : undefined,
+        )) ?? [],
+      );
+    }),
+  );
+  read.get(
+    "/pictures/:date/:name",
+    running(async (m, req, res) => {
+      const file = await m.pictures?.file(picture(req));
+      if (!file) return found(res, false);
+      res
+        .set("Content-Type", "image/jpeg")
+        .set("Content-Disposition", `inline; filename="${req.params.name}"`)
+        .send(await readFile(file));
+    }),
+  );
+  write.post(
+    "/pictures/:date/:name/keep",
+    running(async (m, req, res) => {
+      const keep = isRecord(req.body) && req.body.keep === true;
+      found(res, (await m.pictures?.keep(picture(req), keep)) === true);
+    }),
+  );
+  write.post(
+    "/pictures/:date/:name/delete",
+    running(async (m, req, res) => {
+      found(res, (await m.pictures?.remove(picture(req))) === true);
+    }),
   );
   read.get(
     "/targets",

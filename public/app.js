@@ -280,7 +280,91 @@ async function loadTargets() {
   );
 }
 
-const TABS = ["targets", "waypoints", "position", "manual", "setup"];
+const TABS = [
+  "targets",
+  "waypoints",
+  "position",
+  "pictures",
+  "manual",
+  "setup",
+];
+
+const PAGE = 12;
+
+function pictureAction(label, onClick) {
+  const button = document.createElement("button");
+  button.textContent = label;
+  button.setAttribute("data-write", "");
+  button.onclick = onClick;
+  return button;
+}
+
+function pictureRow(picture) {
+  const url = `${API}/pictures/${picture.id}`;
+  const item = document.createElement("li");
+  const link = document.createElement("a");
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener";
+  const image = document.createElement("img");
+  image.src = url;
+  image.setAttribute("loading", "lazy");
+  const what = [picture.reason, picture.target].filter(Boolean).join(" · ");
+  image.alt = what || "Picture";
+  link.appendChild(image);
+  const text = document.createElement("p");
+  const when = picture.takenAt
+    ? `${formatDate(Date.parse(picture.takenAt), clockOffset)} ${formatClock(Date.parse(picture.takenAt), clockOffset)}`
+    : picture.id;
+  text.textContent = [when, what].filter(Boolean).join(" · ");
+  const actions = document.createElement("div");
+  actions.className = "actions";
+  const keep = pictureAction("Keep", () =>
+    attempt(async () => {
+      const on = keep.getAttribute("aria-pressed") !== "true";
+      await api(`/pictures/${picture.id}/keep`, { keep: on });
+      keep.setAttribute("aria-pressed", String(on));
+    }),
+  );
+  keep.setAttribute("aria-pressed", String(picture.keep === true));
+  const download = document.createElement("a");
+  download.className = "button";
+  download.href = url;
+  download.setAttribute("download", picture.id.split("/")[1]);
+  download.textContent = "Download";
+  const remove = pictureAction("Delete", () => {
+    if (!window.confirm("Delete this picture?")) return;
+    void attempt(async () => {
+      await api(`/pictures/${picture.id}/delete`, {});
+      item.remove();
+    });
+  });
+  actions.appendChild(keep);
+  actions.appendChild(download);
+  actions.appendChild(remove);
+  item.appendChild(link);
+  item.appendChild(text);
+  item.appendChild(actions);
+  return item;
+}
+
+let oldestPicture;
+
+/** The newest pictures, or with `more` the next older ones below them. */
+function showPictures(more) {
+  return attempt(async () => {
+    const before = more && oldestPicture;
+    const page = await api(
+      before ? `/pictures?before=${encodeURIComponent(before)}` : "/pictures",
+    );
+    const list = $("pictures");
+    if (!before) list.textContent = "";
+    for (const picture of page) list.appendChild(pictureRow(picture));
+    if (page.length) oldestPicture = page[page.length - 1].id;
+    $("olderpictures").hidden = page.length < PAGE;
+    $("nopictures").hidden = list.children.length > 0;
+  });
+}
 
 function selectTab(name) {
   endJog();
@@ -289,6 +373,7 @@ function selectTab(name) {
     $(`panel-${tab}`).hidden = tab !== name;
   }
   if (name === "waypoints") showWaypoints();
+  if (name === "pictures") void showPictures();
 }
 
 function showWaypoints() {
@@ -429,6 +514,12 @@ $("stop").onclick = () =>
   control("Stopping…", async () => show(await api(path("stop"), {})));
 $("home").onclick = () =>
   control("Going home…", async () => show(await api(path("home"), {})));
+$("shoot").onclick = () =>
+  control("Taking a picture…", async () => {
+    await api(path("pictures"), {});
+    if (!$("panel-pictures").hidden) await showPictures();
+  });
+$("olderpictures").onclick = () => showPictures(true);
 $("followclosest").onchange = () => {
   const enabled = $("followclosest").checked;
   void control(enabled ? "Starting…" : "Stopping…", async () => {

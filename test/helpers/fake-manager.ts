@@ -105,6 +105,8 @@ export function makeManager(
     ...(over.store && { store: over.store }),
     ...(over.captionStore && { captionStore: over.captionStore }),
     ...(over.pictureDir && { pictureDir: over.pictureDir }),
+    // The test machine's disk must not matter.
+    freeBytes: () => Promise.resolve(1e12),
     ...(over.onProblem && { onProblem: over.onProblem }),
     saveFollow: (c) => saved.push({ id: c.id, on: c.followClosest === true }),
   });

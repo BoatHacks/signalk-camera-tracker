@@ -57,18 +57,27 @@ SPEC §8 (persistence), §10.2; ARCHITECTURE §9.
 ## Test Strategy
 
 - Unit with a temporary directory: naming, metadata, caps, keep, disk-full, path
-  traversal in the download route, triggers, EXIF read back with an independent reader, missing values left out, the comment's
+  traversal in the download route, triggers, EXIF read back with a separately written
+  reader, missing values left out, the comment's
   JSON read back, and the size fallback.
 - Hardware: one picture through the button; check size and time to save.
 
 ## Implementation Steps
 
-- [ ] Snapshot store with tests
-- [ ] EXIF writer, with tests
-- [ ] Routes and the button
-- [ ] Event triggers
-- [ ] Pictures tab
-- [ ] SPEC, README, CHANGELOG
+- [x] Snapshot store with tests
+- [x] EXIF writer, with tests
+- [x] Routes and the button
+- [x] Event triggers
+- [x] Pictures tab
+- [x] SPEC, README, CHANGELOG
+
+## Built
+
+The button and the collision-alert trigger; the man-overboard trigger comes with
+[M14](m14-man-overboard.md). The tab has no separate thumbnails: it loads the full
+pictures, twelve at a time. A picture taken with the reference camera was read back with
+another EXIF library. Not checked: the button against a running server (it needs a
+login) and an alert from a real producer.
 
 ## Files to Create/Modify
 

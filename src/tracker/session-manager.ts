@@ -1,3 +1,5 @@
+import { Pictures } from "../snapshots/pictures.js";
+import { PictureStore } from "../snapshots/store.js";
 import { readAlerts } from "../alerts/alert-source.js";
 import { Captions, type CaptionStore } from "../caption/captions.js";
 import { composeCaption } from "../caption/compose.js";
@@ -26,6 +28,12 @@ export interface SessionStore {
 }
 
 export interface SessionManagerDeps {
+  /** Where saved pictures go; without it none are taken. */
+  pictureDir?: string;
+  /** Free space where pictures go; read from the disk when absent. */
+  freeBytes?: () => Promise<number>;
+  /** Named in each picture as the software that wrote it. */
+  software?: string;
   /** Where to note what a picture caption changed. */
   captionStore?: CaptionStore;
   settings: PluginSettings;
@@ -59,6 +67,7 @@ export interface CameraSummary {
 /** A manual move that is not renewed within this time is stopped. */
 const JOG_TIMEOUT_MS = 1500;
 const ALERT_POLL_MS = 1000;
+const SECOND_PICTURE_MS = 30_000;
 /** A restart the camera refuses fails within this; later it runs on alone. */
 const RESTART_REPORT_MS = 3000;
 
@@ -102,6 +111,13 @@ export class SessionManager {
   private polling = false;
 
   private readonly captions: Captions;
+  readonly pictures: Pictures | undefined;
+  /** Pictures of the alert a camera is on: how many, and when the first was. */
+  private readonly shots = new Map<
+    string,
+    { key: string; count: number; at: number }
+  >();
+  private shooting: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly deps: SessionManagerDeps) {
     const { settings, data } = deps;
@@ -122,6 +138,19 @@ export class SessionManager {
         ...(deps.autoRun !== undefined && { autoRun: deps.autoRun }),
       });
       this.entries.set(config.id, { config, driver, tracker });
+    }
+    if (deps.pictureDir !== undefined) {
+      this.pictures = new Pictures(
+        new PictureStore(deps.pictureDir, {
+          maxBytes: settings.pictureMaxGigabytes * 1024 ** 3,
+          maxDays: settings.pictureMaxDays,
+          now: this.now,
+          ...(deps.freeBytes && { freeBytes: deps.freeBytes }),
+        }),
+        data,
+        deps.software ?? "signalk-camera-tracker",
+        this.now,
+      );
     }
     this.captions = new Captions(
       [...this.entries].map(([id, { driver }]) => ({ id, driver })),
@@ -240,8 +269,58 @@ export class SessionManager {
       await this.alerts.step(this.now());
       await this.followClosest(this.now());
       this.caption(this.now());
+      this.photographAlerts(this.now());
     } finally {
       this.polling = false;
+    }
+  }
+
+  async takePicture(id: string, reason = "button"): Promise<string> {
+    const { config, driver, tracker } = this.entry(id);
+    if (!this.pictures) throw new UnavailableError("nowhere to keep pictures");
+    return this.pictures.take({
+      config,
+      driver,
+      session: this.view(tracker.snapshot()),
+      reason,
+      height: config.mounting.height ?? this.pose.airHeight(),
+    });
+  }
+
+  /** Resolves when pictures started by themselves are saved. */
+  async settled(): Promise<void> {
+    await this.shooting;
+  }
+
+  /** One picture on reaching an alerting vessel, another 30 s later. */
+  private photographAlerts(now: number): void {
+    for (const [id, { config, tracker }] of this.entries) {
+      if (!config.pictureAlerts || !this.pictures) continue;
+      const key = this.alerts.target(id);
+      if (key === undefined) {
+        this.shots.delete(id);
+        continue;
+      }
+      let shots = this.shots.get(id);
+      if (shots?.key !== key) {
+        shots = { key, count: 0, at: now };
+        this.shots.set(id, shots);
+      }
+      const due =
+        shots.count === 0 ||
+        (shots.count === 1 && now - shots.at >= SECOND_PICTURE_MS);
+      if (!due || tracker.snapshot().state !== "tracking") continue;
+      if (shots.count === 0) shots.at = now;
+      shots.count++;
+      const taken = this.takePicture(id, "collision alert").catch(
+        (e: unknown) => {
+          this.deps.onProblem?.(
+            id,
+            `picture: ${e instanceof Error ? e.message : "failed"}`,
+          );
+        },
+      );
+      this.shooting = Promise.all([this.shooting, taken]);
     }
   }
 
@@ -264,6 +343,7 @@ export class SessionManager {
 
   async startWatching(): Promise<void> {
     this.captions.reset();
+    await this.pictures?.prune().catch(() => undefined);
     await this.alerts.reset();
     // Runs even with nothing switched on: the webapp can switch it on.
     if (this.deps.autoRun === false) return;

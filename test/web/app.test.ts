@@ -44,6 +44,17 @@ function reply(path: string, body: unknown): unknown {
     const applied = (body as { apply: boolean }).apply;
     return { panZero: 12.34, tiltError: 0.2, range: 900, applied };
   }
+  if (path.startsWith("/pictures") && body === undefined) {
+    return [
+      {
+        id: "2026-12-08/120000-000-mast.jpg",
+        keep: false,
+        takenAt: "2026-12-08T12:00:00Z",
+        reason: "button",
+        target: "Sea <b>Wolf</b>",
+      },
+    ];
+  }
   if (path.endsWith("track")) return { ...session, state: "acquiring" };
   return session;
 }
@@ -242,6 +253,28 @@ describe("webapp", () => {
     confirm.mockReturnValue(true);
     el("recalibrate").click();
     await vi.waitFor(() => expect(sent("recalibrate")).toEqual([{}]));
+  });
+
+  it("takes a picture and lists them, with keep and delete", async () => {
+    el("shoot").click();
+    await vi.waitFor(() => expect(sent("pictures")).toHaveLength(1));
+    el("tab-pictures").click();
+    await vi.waitFor(() =>
+      expect(el("pictures").querySelector("img")).not.toBeNull(),
+    );
+    expect(el("pictures").textContent).toContain("button · Sea <b>Wolf</b>");
+    const [keep, remove] = Array.from(
+      el("pictures").querySelectorAll("button"),
+    );
+    keep!.click();
+    await vi.waitFor(() =>
+      expect(keep!.getAttribute("aria-pressed")).toBe("true"),
+    );
+    vi.spyOn(window, "confirm").mockReturnValueOnce(true);
+    remove!.click();
+    await vi.waitFor(() =>
+      expect(el("pictures").querySelector("img")).toBeNull(),
+    );
   });
 
   it("stops and homes", async () => {

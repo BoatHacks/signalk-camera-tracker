@@ -326,6 +326,49 @@ button.primary {
   outline-offset: 2px;
 }
 
+#pictures img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #000;
+}
+#pictures li {
+  margin-bottom: 1rem;
+}
+#pictures p {
+  margin: 0.3rem 0;
+  font-size: 0.8rem;
+}
+/* The picture list's buttons are ordinary buttons, not list entries. */
+#pictures li button {
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 0;
+  border-color: var(--theme-color);
+  color: var(--theme-color);
+  text-align: center;
+  text-transform: uppercase;
+  font-size: 0.8rem;
+}
+#pictures li button[aria-pressed="true"] {
+  background: var(--theme-color);
+  color: var(--bg-base);
+}
+/* A download link that looks and presses like the buttons beside it. */
+a.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  border: 1px solid var(--theme-color);
+  color: var(--theme-color);
+  text-transform: uppercase;
+  text-decoration: none;
+  font-size: 0.8rem;
+}
+
 .actions {
   display: grid;
   grid-auto-flow: column;
@@ -547,7 +590,7 @@ li button:active span {
   }
 }
 
-/* Phones: the five tabs stay in one row; date and UTC make room. */
+/* Phones: the tabs take two rows of three; date and UTC make room. */
 @media (max-width: 599px) {
   .chrome > * {
     margin: 0.25rem 1rem 0.25rem 0;
@@ -566,10 +609,8 @@ li button:active span {
   .zoomscale {
     margin-left: 0;
   }
-  .tabs {
-    flex-wrap: nowrap;
-  }
   .tabs button {
+    flex: 1 0 33%;
     min-width: 0;
     padding: 0.4rem 0.15rem;
     font-size: 0.75rem;

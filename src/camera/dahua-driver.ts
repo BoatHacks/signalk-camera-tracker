@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import {
   CameraError,
   type CameraCaps,
+  type CameraInfo,
   type Caption,
   type CaptionMemo,
   type CameraDriver,
@@ -63,6 +64,9 @@ interface RpcReply {
   session?: string | number;
   params?: { realm?: string; random?: string; encryption?: string };
 }
+
+/** Focal length at the widest zoom, from the maker, millimetres. */
+const WIDE_FOCAL_MM = new Map([["DH-SD3C405DB-GNY-A-PV", 2.7]]);
 
 /** Models whose siren has been heard to work; others are not offered one. */
 const SIREN_MODELS = new Set(["DH-SD3C405DB-GNY-A-PV"]);
@@ -375,9 +379,23 @@ export class DahuaDriver implements CameraDriver {
     return res.body.toString("utf8");
   }
 
-  async hasSiren(): Promise<boolean> {
+  private async model(): Promise<string> {
     const kv = parseKv(await this.get("magicBox.cgi?action=getDeviceType"));
-    return SIREN_MODELS.has(kv.get("type") ?? "");
+    return kv.get("type") ?? "";
+  }
+
+  async hasSiren(): Promise<boolean> {
+    return SIREN_MODELS.has(await this.model());
+  }
+
+  async info(): Promise<CameraInfo> {
+    const model = await this.model();
+    const focalWideMm = WIDE_FOCAL_MM.get(model);
+    return {
+      make: "Dahua",
+      ...(model && { model }),
+      ...(focalWideMm !== undefined && { focalWideMm }),
+    };
   }
 
   /** Plays the sound selected on the camera (its `Sound.AlarmSound`). */
