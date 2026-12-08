@@ -39,14 +39,17 @@ SPEC §6.2, §9; ARCHITECTURE §2.4 (driver);
 - [x] Caption composer and writer, with tests
 - [x] Dahua and ONVIF driver members
 - [x] Config, SPEC, README, CHANGELOG
-- [ ] See it from a running server while tracking
+- [x] See it from a running server while tracking
 
 ## Built
 
 Unit-tested. On the reference camera both drivers wrote and removed sample captions, and
 the Dahua backend left the settings as it found them. The ONVIF backend does not on this
-camera (see the findings); its changes were undone by hand. Not yet run inside a Signal K
-server.
+camera (see the findings); its changes were undone by hand. In a running Signal K server
+the Dahua backend captioned a followed vessel and removed the caption afterwards.
+
+Not checked: a collision alert from a real producer, and the hidden webapp label in a
+browser.
 
 ## Files to Create/Modify
 
