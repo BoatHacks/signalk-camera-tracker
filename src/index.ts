@@ -57,8 +57,8 @@ const VERSION = (
   ) as { version: string }
 ).version;
 
-function fileStore(app: App): SessionStore {
-  const file = () => join(app.getDataDirPath(), "sessions.json");
+function fileStore(app: App, name: string): SessionStore {
+  const file = () => join(app.getDataDirPath(), `${name}.json`);
   return {
     load() {
       try {
@@ -71,7 +71,7 @@ function fileStore(app: App): SessionStore {
       try {
         writeFileSync(file(), JSON.stringify(value));
       } catch (e) {
-        app.error(`could not save sessions: ${String(e)}`);
+        app.error(`could not save ${name}: ${String(e)}`);
       }
     },
   };
@@ -191,7 +191,8 @@ export default function plugin(app: App): Plugin {
           states.set(snapshot.cameraId, snapshot.state);
           status();
         },
-        store: fileStore(app),
+        store: fileStore(app, "sessions"),
+        captionStore: fileStore(app, "captions"),
         saveMounting: (camera) =>
           saveCamera(config, camera.id, (saved) => {
             saved.mounting = {

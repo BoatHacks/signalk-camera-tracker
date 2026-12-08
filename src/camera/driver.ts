@@ -44,6 +44,16 @@ export class CameraError extends Error {
   }
 }
 
+/** Text to write onto the camera's picture. */
+export interface Caption {
+  lines: string[];
+  /** Use the small font, where the camera has a choice. */
+  small: boolean;
+}
+
+/** What a driver needs to change or remove its caption; the caller stores it. */
+export type CaptionMemo = Record<string, string>;
+
 export interface CameraDriver {
   caps(): Promise<CameraCaps>;
   /**
@@ -70,5 +80,12 @@ export interface CameraDriver {
    * Resolves when the camera has finished, which can take a minute.
    */
   restartPtz?(): Promise<void>;
+  /** Note what writing a caption will change. */
+  captionPrepare?(): Promise<CaptionMemo>;
+  /** Write a caption onto the picture, or remove it. Returns the new memo. */
+  caption?(
+    content: Caption | undefined,
+    memo: CaptionMemo,
+  ): Promise<CaptionMemo>;
   close(): void;
 }

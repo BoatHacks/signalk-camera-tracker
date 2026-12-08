@@ -12,41 +12,41 @@ SPEC §6.2, §9; ARCHITECTURE §2.4 (driver);
 
 ## Approach
 
-- Use the ONVIF media service (`CreateOSD`, `SetOSD`, `DeleteOSD`) through the existing
-  SOAP client, for the Dahua backend too. Cameras that offer no OSD service get no
-  caption and say so.
-- Normal tracking: name and MMSI only, in a small font. Targets without an MMSI show the
+- Dahua backend: the camera's second custom title (`VideoWidget`), saved before use and
+  restored afterwards. ONVIF backend: `CreateOSD`, `SetOSD`, `DeleteOSD`.
+- Normal tracking: name and MMSI only, font size 32. Targets without an MMSI show the
   name alone.
 - Collision alert: name, range, bearing, speed, CPA and TCPA (the last two when the
-  notification provides them).
-- MOB: "MOB" with range and bearing.
+  notification provides them), in the camera's own font size.
 - Not tracking: nothing.
-- Create the lines once and keep their tokens (stored in the plugin's data directory, so
-  a restart does not create more).
-- On the reference camera the first created line is stored as the channel name: save it
-  first and restore it when the caption is switched off.
-- Update at most once a second and only on change. Never make aiming wait for it.
-- Blank the lines when tracking ends and on plugin stop and start.
-- Small font: ONVIF has an optional `FontSize`; whether the reference camera honours it is
-  untested. The camera's own widget settings are the fallback.
+- What the driver needs to undo a caption is stored in the plugin's data directory, so a
+  caption left by a crash is removed at the next start.
+- Written at most every 2 s and only on change. Aiming never waits for it.
 - Per camera setting, **off by default**, since it also appears in recordings made by
   other software.
+- A "MOB" caption belongs to [M14](m14-man-overboard.md).
 
 ## Test Strategy
 
-- Unit: text formatting and truncation (about 65 characters), rate limit, token reuse,
-  name save and restore, unsupported camera.
-- Fake ONVIF: the OSD requests.
-- Hardware: look at a snapshot while tracking, then confirm the channel name is intact
-  after switching off.
+- Unit: text formatting and truncation, write limit, restore, leftovers, refusing camera.
+- Fake Dahua and ONVIF: the requests.
+- Hardware: pictures with each caption and after removal; camera settings compared.
 
 ## Implementation Steps
 
-- [ ] OSD calls in the SOAP client and tests
-- [ ] Optional driver member for captions
-- [ ] Caption composer fed by tracker snapshots
-- [ ] Config, README, CHANGELOG
+- [x] Caption composer and writer, with tests
+- [x] Dahua and ONVIF driver members
+- [x] Config, SPEC, README, CHANGELOG
+- [ ] See it from a running server while tracking
+
+## Built
+
+Unit-tested. On the reference camera both drivers wrote and removed sample captions, and
+the Dahua backend left the settings as it found them. The ONVIF backend does not on this
+camera (see the findings); its changes were undone by hand. Not yet run inside a Signal K
+server.
 
 ## Files to Create/Modify
 
-`src/camera/`, new `src/caption/`, `src/config.ts`, `src/types.ts`, `src/index.ts`.
+`src/caption/`, `src/camera/`, `src/tracker/session-manager.ts`, `src/config.ts`,
+`src/types.ts`, `src/index.ts`.

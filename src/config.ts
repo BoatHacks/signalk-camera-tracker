@@ -238,6 +238,7 @@ function parseCamera(
     followClosest: raw.followClosest === true,
     trackAlerts: raw.trackAlerts === true,
     siren: raw.siren === true,
+    caption: raw.caption === true,
   };
   const profile = str(raw.profile);
   if (profile) camera.profile = profile;
@@ -362,6 +363,13 @@ export function buildSchema() {
               title: "Sound the siren on a collision alert (very loud)",
               description:
                 "Needs tracking of collision alerts. Only on camera models known to have a siren (Dahua backend). It plays the sound selected on the camera, and is very loud even at low camera volume.",
+              default: false,
+            },
+            caption: {
+              type: "boolean" as const,
+              title: "Write a caption onto the picture",
+              description:
+                "Name and MMSI of the tracked target; motion and closest approach during a collision alert. It appears in every stream and recording. On the Dahua backend it uses the camera's second custom title, and the date and time change size with it.",
               default: false,
             },
             backend: {

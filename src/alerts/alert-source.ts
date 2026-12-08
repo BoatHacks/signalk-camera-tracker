@@ -21,6 +21,8 @@ export interface CollisionAlert {
   target: Extract<TargetRef, { kind: "ais" | "fused" }>;
   /** Seconds to the closest point of approach, when the producer says. */
   tcpa?: number;
+  /** Distance at the closest point of approach, metres. */
+  cpa?: number;
   /** Acknowledged or silenced by the crew. */
   quiet: boolean;
 }
@@ -47,6 +49,7 @@ function parse(
     level,
     target: targetOf(data.targetRef ?? value.other, key),
     ...(typeof data.tcpa === "number" && { tcpa: data.tcpa }),
+    ...(typeof data.cpa === "number" && { cpa: data.cpa }),
     quiet: status.acknowledged === true || status.silenced === true,
   };
 }

@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import {
   CameraError,
   type CameraCaps,
+  type Caption,
+  type CaptionMemo,
   type CameraDriver,
   type CameraPose,
 } from "./driver.js";
@@ -35,6 +37,23 @@ const ZOOM_TABLE: readonly (readonly [arg: number, zoom: number])[] = [
 ];
 /** The camera answers a restart only when its self-check is over. */
 const RESTART_TIMEOUT_MS = 120_000;
+
+// The picture caption uses the camera's second custom title. The font size is
+// one setting for everything on the picture, the date and time included.
+const WIDGET = "VideoWidget[0]";
+const TITLE = `${WIDGET}.CustomTitle[1]`;
+/** Small but still readable on the full picture. */
+const SMALL_FONT = 32;
+/** Top left, on the camera's 0..8191 grid. */
+const CAPTION_RECT = [150, 300, 7000, 1600];
+const CAPTION_KEYS = [
+  `${WIDGET}.FontSize`,
+  `${TITLE}.Text`,
+  `${TITLE}.EncodeBlend`,
+  `${TITLE}.PreviewBlend`,
+  ...CAPTION_RECT.map((_, i) => `${TITLE}.Rect[${i}]`),
+  `${TITLE}.TextAlign`,
+];
 
 const md5 = (s: string) =>
   createHash("md5").update(s).digest("hex").toUpperCase();
@@ -191,6 +210,64 @@ export class DahuaDriver implements CameraDriver {
       snapshot: true,
     };
     return this.cached;
+  }
+
+  private async configManager(query: string): Promise<string> {
+    const res = await this.client.request(
+      `/cgi-bin/configManager.cgi?${query}`,
+    );
+    if (res.status >= 400)
+      throw new CameraError("http", `camera answered HTTP ${res.status}`);
+    return res.body.toString("utf8");
+  }
+
+  private async setConfig(settings: CaptionMemo): Promise<void> {
+    const query = Object.entries(settings)
+      .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+      .join("&");
+    const reply = await this.configManager(`action=setConfig&${query}`);
+    if (!reply.startsWith("OK"))
+      throw new CameraError("protocol", "camera refused the text overlay");
+  }
+
+  async captionPrepare(): Promise<CaptionMemo> {
+    const text = await this.configManager("action=getConfig&name=VideoWidget");
+    const memo: CaptionMemo = {};
+    for (const line of text.split(/\r?\n/)) {
+      const i = line.indexOf("=");
+      const key = line.slice(0, i).replace(/^table\./, "");
+      // Not trimmed: an empty title may be a single space.
+      if (i > 0 && CAPTION_KEYS.includes(key)) memo[key] = line.slice(i + 1);
+    }
+    if (memo[`${WIDGET}.FontSize`] === undefined)
+      throw new CameraError("protocol", "camera has no text overlay");
+    return memo;
+  }
+
+  async caption(
+    content: Caption | undefined,
+    memo: CaptionMemo,
+  ): Promise<CaptionMemo> {
+    const font = `${WIDGET}.FontSize`;
+    const settings: CaptionMemo = content
+      ? {
+          [`${TITLE}.Text`]: content.lines
+            .map((l) => l.replaceAll("|", " "))
+            .join("|"),
+          [`${TITLE}.EncodeBlend`]: "true",
+          [`${TITLE}.PreviewBlend`]: "true",
+          ...Object.fromEntries(
+            CAPTION_RECT.map((v, i) => [`${TITLE}.Rect[${i}]`, String(v)]),
+          ),
+          [`${TITLE}.TextAlign`]: "0",
+          [font]: content.small ? String(SMALL_FONT) : (memo[font] ?? ""),
+        }
+      : memo;
+    // The size goes first: text sent along with it is drawn in the old size.
+    const { [font]: size, ...title } = settings;
+    await this.setConfig({ [font]: size ?? "" });
+    await this.setConfig(title);
+    return memo;
   }
 
   async pose(): Promise<CameraPose> {

@@ -1,3 +1,6 @@
+import { readAlerts } from "../alerts/alert-source.js";
+import { Captions, type CaptionStore } from "../caption/captions.js";
+import { composeCaption } from "../caption/compose.js";
 import { AlertResponder, type UserTarget } from "../alerts/alert-responder.js";
 import { parseTrackRequest } from "../api/requests.js";
 import type { CameraDriver } from "../camera/driver.js";
@@ -23,6 +26,8 @@ export interface SessionStore {
 }
 
 export interface SessionManagerDeps {
+  /** Where to note what a picture caption changed. */
+  captionStore?: CaptionStore;
   settings: PluginSettings;
   data: DataApi;
   createDriver: (camera: CameraConfig) => CameraDriver;
@@ -96,6 +101,8 @@ export class SessionManager {
   private alertTimer?: NodeJS.Timeout;
   private polling = false;
 
+  private readonly captions: Captions;
+
   constructor(private readonly deps: SessionManagerDeps) {
     const { settings, data } = deps;
     this.now = deps.now ?? Date.now;
@@ -116,6 +123,11 @@ export class SessionManager {
       });
       this.entries.set(config.id, { config, driver, tracker });
     }
+    this.captions = new Captions(
+      [...this.entries].map(([id, { driver }]) => ({ id, driver })),
+      deps.captionStore,
+      deps.onProblem,
+    );
     this.alerts = new AlertResponder({
       data,
       settings,
@@ -226,12 +238,31 @@ export class SessionManager {
     try {
       await this.alerts.step(this.now());
       await this.followClosest(this.now());
+      this.caption(this.now());
     } finally {
       this.polling = false;
     }
   }
 
+  /** Bring the picture captions up to date; never waits for a camera. */
+  private caption(now: number): void {
+    const raised = readAlerts(this.deps.data, this.deps.settings.alertLevel);
+    for (const [id, { config, tracker }] of this.entries) {
+      if (!config.caption) continue;
+      const key = this.alerts.target(id);
+      this.captions.show(
+        id,
+        composeCaption(
+          this.view(tracker.snapshot()),
+          raised.find((a) => a.key === key),
+        ),
+        now,
+      );
+    }
+  }
+
   async startWatching(): Promise<void> {
+    this.captions.reset();
     await this.alerts.reset();
     // Runs even with nothing switched on: the webapp can switch it on.
     if (this.deps.autoRun === false) return;
@@ -516,6 +547,7 @@ export class SessionManager {
   dispose(): void {
     clearInterval(this.alertTimer);
     this.alerts.dispose();
+    this.captions.dispose();
     this.automatic.clear();
     for (const entry of this.entries.values()) {
       const { tracker, driver } = entry;

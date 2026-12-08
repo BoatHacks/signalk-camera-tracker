@@ -61,6 +61,8 @@ export interface CameraConfig {
   trackAlerts?: boolean;
   /** Sound the siren when starting on a collision alert. */
   siren?: boolean;
+  /** Write what the camera is looking at onto its picture. */
+  caption?: boolean;
   /** Corrects the camera's zoom reading; rising in both values. */
   zoomCalibration?: ZoomPoint[];
 }

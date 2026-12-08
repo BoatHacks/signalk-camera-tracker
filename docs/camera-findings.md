@@ -69,6 +69,24 @@ date and time.
 - Non-ASCII letters (umlauts, AE, O-slash, A-ring) render. Long text is cut at the picture
   edge, after about 65 characters.
 
+### Native custom title (what the plugin uses with the Dahua backend)
+
+`configManager.cgi?action=setConfig&VideoWidget[0].CustomTitle[1].Text=...` with
+`EncodeBlend=true` and `Rect[0..3]` on the 0-8191 grid; `|` starts a new line. Appears in
+snapshots.
+
+- `VideoWidget[0].FontSize` is one size for all text, the date and time included. On the
+  2560x1440 picture 16 and 24 are hard to read, 32 is small but readable, and 8 and 10
+  (the setting found) draw larger than 48.
+- Text sent in the same request as a new size is drawn in the old size: set the size
+  first.
+- In one test the 704x576 stream kept its text size when the setting changed.
+
+### ONVIF overlays on this camera
+
+Creating two lines also moved and overwrote the channel name and the second custom title,
+and `DeleteOSD` left that text stored.
+
 ## Video
 
 | Stream                                           | Format                          | Measured                 |

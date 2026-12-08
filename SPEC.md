@@ -63,6 +63,10 @@ A per-camera switch (Plugin Config and webapp, saved to the same setting). The c
 
 A camera that responds to alerts starts a session on the alerting vessel, marked as automatic. The most urgent alert wins (level, then time to closest approach); alerts of the same level are not swapped. 30 s after it clears, the camera returns to the user's earlier target, or else goes home. A user command wins over all alerts raised at that moment, until they clear or rise. Automatic sessions are not remembered across restarts. Details: `docs/plans/m13-collision-alerts.md`.
 
+### 3.5 Picture caption
+
+While a camera with the caption switched on is acquiring or tracking, its picture shows the target's name and MMSI; during a collision alert, name, range, true bearing, speed, CPA and TCPA, in a larger font where the camera allows. Otherwise it shows nothing. Written at most every 2 s, removed when tracking ends and on plugin stop, and a caption left over from a crash is removed at the next start.
+
 ## 4. Data Model
 
 - **Camera config**: id, name, ONVIF address, credentials reference, profile token, mounting {antenna offsets x/y (m), height above waterline (m), pan-zero offset (deg), pan direction sign}, limits (read from camera or overridden), home preset token.
@@ -128,6 +132,8 @@ Global settings and their defaults (agreed 2026-12-07; all adjustable):
 | Attitude stale after          | 3 s; roll/pitch correction is dropped and the state reports it                                |
 | Resume tracking after restart | off                                                                                           |
 | Target list range             | 20 km; farther targets are not offered, but can still be tracked through the API              |
+
+Per camera "caption" (off) writes the caption of §3.5.
 
 Collision alerts (off until switched on): per camera "track" and "siren"; globally the lowest level that triggers (`alarm`) and the siren duration (3 s, 1 to 10 s).
 

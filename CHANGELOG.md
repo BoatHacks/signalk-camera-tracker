@@ -12,6 +12,7 @@
 - Magnetic heading is used when true heading lags behind it
 - Freeboard-SK plotter extension with a field-of-view overlay
 - Collision alerts: track the alerting vessel, with an optional siren on known camera models
+- Optional caption on the camera's picture: the target's name and MMSI, and motion and closest approach during a collision alert
 - The zoom slider zooms as you move it, shows the current zoom while automatic, and has a scale
 - "Recalibrate PTZ" under Setup restarts a Dahua camera's pan, tilt and zoom drive
 - The target list shows each vessel's speed

@@ -36,6 +36,8 @@ export interface TargetInfo extends AimTarget {
   id: string;
   label: string;
   positionAgeMs: number;
+  /** Over ground, m/s, as reported with the position. */
+  speed?: number;
 }
 
 export type TargetFailure = "not-found" | "lost" | "stale";
@@ -190,6 +192,7 @@ export class TargetSource {
         label: meta.label ?? id,
         position: resolved.position,
         positionAgeMs: resolved.ageMs,
+        ...this.speed(node.navigation),
         ...(meta.length !== undefined && { length: meta.length }),
       },
     };
@@ -248,6 +251,11 @@ export class TargetSource {
         label: meta.label ?? id,
         position: chosen.position,
         positionAgeMs: chosen.ageMs,
+        ...this.speed(
+          chosen === aisOk && isRecord(vessel)
+            ? vessel.navigation
+            : node.navigation,
+        ),
         ...(meta.length !== undefined && { length: meta.length }),
       },
     };

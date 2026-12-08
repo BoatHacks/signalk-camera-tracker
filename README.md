@@ -35,6 +35,13 @@ The webapp and the Freeboard panel are written for Chromium 69 (Navico and B&G d
 
 With this switched on, the camera follows the nearest AIS vessel or radar target in the target list (within **List targets within this range**). It changes only to a vessel at least 20% closer, and after at least 10 s. Moored neighbours count like any other vessel. Stop, Home, a manual move or choosing a target pauses it until you switch it on again or the plugin restarts. A collision alert takes priority.
 
+## Caption on the picture
+
+Switch on **Write a caption onto the picture** for a camera, and it shows what the camera is tracking in its own video, so every stream and recording has it: name and MMSI in a small font, or during a collision alert the name, range, true bearing, speed, CPA and TCPA in the camera's normal size. Distances are in metres below a nautical mile.
+
+- **Dahua backend:** uses the camera's second custom title, and restores it afterwards. The camera has one font size for all its text, so the date and time shrink with the small caption.
+- **ONVIF backend:** adds text overlays and removes them afterwards, in the camera's own font size. Some cameras keep the removed text stored; the reference Dahua also overwrites its channel name when driven this way, so use the Dahua backend for it.
+
 ## Collision alerts
 
 The plugin does not work out collision risk itself. It acts on `notifications.navigation.closestApproach.*`, raised by another plugin such as [Collision Alerts](https://www.npmjs.com/package/@signalk/collision-alerts) (`@signalk/collision-alerts`).

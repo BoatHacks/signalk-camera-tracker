@@ -2,6 +2,8 @@ import type { CameraConfig } from "../types.js";
 import {
   CameraError,
   type CameraCaps,
+  type Caption,
+  type CaptionMemo,
   type CameraDriver,
   type CameraPose,
 } from "./driver.js";
@@ -132,6 +134,67 @@ export class OnvifDriver implements CameraDriver {
       ptz,
       `<tptz:${operation}><tptz:ProfileToken>${escapeXml(profile)}</tptz:ProfileToken>${inner}</tptz:${operation}>`,
     );
+  }
+
+  /** The video source that text overlays are attached to. */
+  private async videoSource(): Promise<string> {
+    const { media, profile } = await this.connect();
+    const xml = await this.soap.call(media, "<trt:GetProfiles/>");
+    const own = xml
+      .split(/(?=<(?:[\w-]+:)?Profiles\s)/)
+      .find((p) => attribute(p, "Profiles", "token") === profile);
+    const token = own && attribute(own, "VideoSourceConfiguration", "token");
+    if (!token) throw new CameraError("protocol", "camera has no text overlay");
+    return token;
+  }
+
+  captionPrepare(): Promise<CaptionMemo> {
+    return Promise.resolve({});
+  }
+
+  /** One text overlay per line, top left. ONVIF cameras keep their font size. */
+  async caption(
+    content: Caption | undefined,
+    memo: CaptionMemo,
+  ): Promise<CaptionMemo> {
+    const { media } = await this.connect();
+    const old = memo.tokens?.split(",") ?? [];
+    const lines = content?.lines ?? [];
+    const source = lines.length ? await this.videoSource() : "";
+    const tokens: string[] = [];
+    for (const [i, line] of lines.entries()) {
+      const osd = (token: string) =>
+        `<trt:OSD token="${escapeXml(token)}">` +
+        `<tt:VideoSourceConfigurationToken>${escapeXml(source)}</tt:VideoSourceConfigurationToken>` +
+        `<tt:Type>Text</tt:Type><tt:Position><tt:Type>Custom</tt:Type>` +
+        `<tt:Pos x="-0.97" y="${fixed(0.9 - i * 0.09)}"/></tt:Position>` +
+        `<tt:TextString><tt:Type>Plain</tt:Type>` +
+        `<tt:PlainText>${escapeXml(line)}</tt:PlainText></tt:TextString></trt:OSD>`;
+      const existing = old[i];
+      if (existing) {
+        await this.soap.call(
+          media,
+          `<trt:SetOSD>${osd(existing)}</trt:SetOSD>`,
+        );
+        tokens.push(existing);
+        continue;
+      }
+      const xml = await this.soap.call(
+        media,
+        `<trt:CreateOSD>${osd("")}</trt:CreateOSD>`,
+      );
+      const token = element(xml, "OSDToken");
+      if (!token)
+        throw new CameraError("protocol", "camera refused the text overlay");
+      tokens.push(unescapeXml(token));
+    }
+    for (const token of old.slice(lines.length)) {
+      await this.soap.call(
+        media,
+        `<trt:DeleteOSD><trt:OSDToken>${escapeXml(token)}</trt:OSDToken></trt:DeleteOSD>`,
+      );
+    }
+    return tokens.length ? { tokens: tokens.join(",") } : {};
   }
 
   async caps(): Promise<CameraCaps> {

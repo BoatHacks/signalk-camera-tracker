@@ -25,7 +25,10 @@ import type {
 export interface TrackerSnapshot {
   cameraId: string;
   state: SessionState;
-  target?: Pick<TargetInfo, "kind" | "id" | "label" | "position" | "length">;
+  target?: Pick<
+    TargetInfo,
+    "kind" | "id" | "label" | "position" | "length" | "speed"
+  >;
   aim?: Aim;
   /** Horizontal field of view at the aim's zoom, degrees. */
   hfov?: number;
@@ -342,6 +345,9 @@ export class Tracker {
       id: target.target.id,
       label: target.target.label,
       position: target.target.position,
+      ...(target.target.speed !== undefined && {
+        speed: target.target.speed,
+      }),
       ...(target.target.length !== undefined && {
         length: target.target.length,
       }),

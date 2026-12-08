@@ -362,26 +362,29 @@ describe("caption", () => {
     const memo = await driver.captionPrepare();
     await driver.caption({ lines: ["A & B", "two|"], small: true }, memo);
     await driver.caption({ lines: ["Alert 045°"], small: false }, memo);
-    expect(sent()[0]).toMatchObject({
-      [`${title}.Text`]: "A & B|two ",
-      [`${title}.EncodeBlend`]: "true",
-      [size]: "32",
-    });
-    expect(sent()[1]).toMatchObject({
-      [`${title}.Text`]: "Alert 045°",
-      [size]: "10",
-    });
+    // Size first, in its own request: the camera draws text on arrival.
+    expect(sent()).toEqual([
+      { action: "setConfig", [size]: "32" },
+      expect.objectContaining({
+        [`${title}.Text`]: "A & B|two ",
+        [`${title}.EncodeBlend`]: "true",
+      }),
+      { action: "setConfig", [size]: "10" },
+      expect.objectContaining({ [`${title}.Text`]: "Alert 045°" }),
+    ]);
   });
 
   it("puts the camera's settings back", async () => {
     const memo = await driver.captionPrepare();
     await driver.caption(undefined, memo);
-    expect(sent()[0]).toMatchObject({
-      [`${title}.Text`]: " ",
-      [`${title}.EncodeBlend`]: "false",
-      [`${title}.Rect[0]`]: "5321",
-      [`${title}.TextAlign`]: "2",
-      [size]: "10",
-    });
+    expect(sent()).toEqual([
+      { action: "setConfig", [size]: "10" },
+      expect.objectContaining({
+        [`${title}.Text`]: " ",
+        [`${title}.EncodeBlend`]: "false",
+        [`${title}.Rect[0]`]: "5321",
+        [`${title}.TextAlign`]: "2",
+      }),
+    ]);
   });
 });
