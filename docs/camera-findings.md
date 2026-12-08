@@ -104,8 +104,44 @@ automatically under way.
   - Delete: RPC `FileManager.removeFiles` with `{"fileName": [path]}`.
 - Loudness is set by the level inside the file: 26 dB below the built-in ones was
   comfortable indoors.
-- Streamed audio (`audio.cgi?action=postAudio` and the ONVIF RTSP backchannel) was accepted
-  by the camera but **never audible**. Cause unknown.
+
+### Live audio
+
+Streaming to the speaker works over Dahua's own talk stream (tested 2026-12-08). A 440 Hz
+tone and a synthetic spoken sentence were heard; the sentence was clearly intelligible 1 m
+away in a quiet room.
+
+- URL: `rtsp://.../cam/realmonitor?channel=1&subtype=5&proto=Private3`, digest auth.
+- `DESCRIBE` with `Require: www.onvif.org/ver20/backchannel`. The send track is
+  `trackID=5`, `PCMA/8000`.
+- `SETUP` tracks 1, 3 and 5 with `Transport: DH/AVP/TCP;unicast;interleaved=<2n>-<2n+1>`,
+  then `PLAY`. Whether tracks 1 and 3 are needed is untested.
+- Send on interleaved channel 10, paced in real time (80 ms per packet): `$`, channel,
+  **4-byte** big-endian length, then a DHAV frame holding G.711A.
+- Test level: `AudioOutputVolume` 30, audio peaking at -12 dB below full scale.
+
+DHAV frame, little-endian, `length = 48 + payload bytes`:
+
+| Offset | Bytes | Content                                                                 |
+| ------ | ----- | ----------------------------------------------------------------------- |
+| 0      | 8     | `DHAV`, `F0 00 01 00`                                                   |
+| 8      | 4     | Sequence number                                                         |
+| 12     | 4     | `length`                                                                |
+| 16     | 4     | Date: `(year-2000)<<26 \| month<<22 \| day<<17 \| h<<12 \| m<<6 \| s`   |
+| 20     | 2     | Millisecond counter                                                     |
+| 22     | 2     | `10`, then the low byte of the sum of bytes 0-22                        |
+| 24     | 8     | `83 01 0E 02`, `96 01 00 00`                                            |
+| 32     | 8     | `88`, payload checksum (4 bytes, sum of `byte << (i % 4 * 8)`), 3 zeros |
+| 40     | n     | G.711A payload                                                          |
+| 40 + n | 8     | `dhav`, `length`                                                        |
+
+`audio.cgi?action=postAudio` and plain RTP over the ONVIF RTSP backchannel were accepted
+by the camera but never audible; the missing DHAV wrapper is the likely, untested, reason.
+
+The web interface's talk button uses the same framing. Browsers only give microphone access
+on `https://` pages, so over plain HTTP it will probably do nothing (untested).
+
+How loud this is from the masthead is unknown.
 
 ## Not useful or not available
 
