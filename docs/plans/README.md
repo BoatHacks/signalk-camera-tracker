@@ -1,6 +1,6 @@
 # Implementation plans
 
-One plan per milestone or issue, copied from [plan-template.md](plan-template.md). Follow [IMPLEMENTATION_CHECKLIST.md](../../IMPLEMENTATION_CHECKLIST.md). There is no issue tracker yet, so milestones stand in for issues.
+One plan per milestone or issue, copied from [plan-template.md](plan-template.md). Follow [IMPLEMENTATION_CHECKLIST.md](../../IMPLEMENTATION_CHECKLIST.md). Features from M14 on each have a GitHub issue.
 
 ## Suggested milestones
 
@@ -23,6 +23,25 @@ Ordered so each one is testable before the next relies on it: pure logic first, 
 | M11 | ✅ Freeboard plotter extension: panel, FOV cone, target marker (confirm overlay support first)                                   | `src/extension/`                     | On the boat, with approval    |
 | M12 | ✅ Release: README, screenshots, changelog, npm publish                                                                          | repo root                            | No                            |
 | M13 | ✅ Collision alerts: track the alerting vessel, optional camera siren ([plan](m13-collision-alerts.md))                          | `src/alerts/`                        | Siren, with the owner present |
+
+## Proposed features
+
+Planned, not built, in no fixed order. "Needs" lists what has to exist first.
+
+| #   | Feature                                          | Needs    |
+| --- | ------------------------------------------------ | -------- |
+| M14 | [Man overboard tracking](m14-man-overboard.md)   |          |
+| M15 | [Tap to aim and correct](m15-tap-to-aim.md)      |          |
+| M16 | [Caption on the picture](m16-picture-caption.md) |          |
+| M17 | [What am I looking at?](m17-in-view.md)          |          |
+| M18 | [View buttons](m18-view-buttons.md)              |          |
+| M19 | [Lookout round](m19-lookout-round.md)            |          |
+| M20 | [Event snapshots](m20-event-snapshots.md)        |          |
+| M21 | [Passage album](m21-passage-album.md)            | M20      |
+| M22 | [Anchor watch](m22-anchor-watch.md)              | M14, M20 |
+| M23 | [Neighbour check](m23-neighbour-check.md)        | M20      |
+| M24 | [Spoken warnings](m24-spoken-warnings.md)        |          |
+| M25 | [Loudhailer](m25-loudhailer.md)                  | M24      |
 
 ## Open questions that gate milestones (SPEC §13)
 
