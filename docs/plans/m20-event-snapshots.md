@@ -3,7 +3,8 @@
 ## Overview
 
 Save a picture when something happens (collision alert, MOB, a button press), with the
-time, own position and target recorded. Later milestones use the same store.
+time, own position and target recorded. Later milestones use the same store. To be built
+early.
 
 ## Relevant SPEC/ARCHITECTURE Sections
 
@@ -14,7 +15,7 @@ SPEC §8 (persistence), §10.2; ARCHITECTURE §9.
 - Store under the plugin's data directory: `snapshots/<date>/<time>-<camera>.jpg` and a
   JSON file beside it (reason, camera, pose, own position, target id, name, range,
   bearing).
-- Limits: a size cap (default 500 MB) and an age cap (default 30 days); the oldest go
+- Limits: a size cap (default 2 GB) and an age cap (default 90 days); the oldest go
   first. Pictures marked "keep" are exempt. Stop saving when the disk is nearly full.
 - Triggers: "Take picture" button; collision alert and MOB, once on arrival at the
   target and again after 30 s. Each trigger has its own setting, off by default.

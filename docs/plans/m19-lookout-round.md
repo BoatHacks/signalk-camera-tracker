@@ -16,7 +16,7 @@ SPEC §3.3 (following the closest vessel), §10.2; ARCHITECTURE §9.
 - Vessels: within a range limit (default 3 nm), reachable by the camera, with a fresh
   position. At most eight per round.
 - Order: collision-alert level and CPA/TCPA where a notification provides them, else
-  range. The nearest may be visited twice per round (open question).
+  range. Each vessel once per round.
 - The list is refreshed between rounds, not during one.
 - Any user command pauses it, as with follow-closest. Collision alerts and MOB take
   over and the round resumes afterwards.

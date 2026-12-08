@@ -1,5 +1,7 @@
 # Implementation Plan: M22 Anchor watch
 
+**Dropped, not to be built.** Kept for reference.
+
 ## Overview
 
 When the anchor alarm goes off, the camera looks at a reference (a shore mark or the

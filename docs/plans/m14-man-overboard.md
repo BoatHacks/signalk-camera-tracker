@@ -30,11 +30,11 @@ the alarm.
 | Position inside the dead zone   | `out-of-range`; resume as soon as the boat turns               |
 | Several MOB alarms              | The newest                                                     |
 | Alarm cleared                   | Back to the earlier target, or else the home preset            |
-| An AIS-SART/MOB beacon is heard | Follow its position instead of the fixed one (open question)   |
+| An AIS-SART/MOB beacon is heard | Follow its live position instead of the fixed one              |
 | Plugin restarts during an alarm | Aim at it again                                                |
 
 Automatic claims on a camera get one order, used by later milestones too:
-**MOB > collision alert > anchor drag > lookout round / follow closest**.
+**MOB > collision alert > lookout round / follow closest**.
 
 ## Approach
 
@@ -43,8 +43,8 @@ Automatic claims on a camera get one order, used by later milestones too:
 - The target is a normal `position` target. The position is fixed: no drift estimate in
   the first version (current and wind are rarely known well enough).
 - Zoom: a fixed moderate setting, not size-based, so that drift stays in the picture.
-- White light: per-camera option, **off by default**. At the masthead it can pass for a
-  navigation light, but may be wanted during a recovery. Owner to decide.
+- White light: **never switched on automatically** (at the masthead it can pass for a
+  navigation light). A light button appears in the webapp during the alarm.
 - Needs a driver `light(on)` member for the Dahua; switched off on clear, stop and start.
 
 ## Test Strategy
@@ -57,11 +57,10 @@ Automatic claims on a camera get one order, used by later milestones too:
 
 ## Implementation Steps
 
-- [ ] Confirm behaviour table, light option and priority order
 - [ ] MOB source and tests
 - [ ] Ranked claims in the responder
 - [ ] Config, published state, webapp banner and button
-- [ ] Light support, if wanted
+- [ ] Light button and driver support
 - [ ] SPEC, README, CHANGELOG
 
 ## Files to Create/Modify

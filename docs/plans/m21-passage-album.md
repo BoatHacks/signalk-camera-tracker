@@ -16,8 +16,7 @@ SPEC §5, §8. Needs [M20](m20-event-snapshots.md).
 - Close vessels (default within 500 m): if the camera is idle or following the closest
   vessel, aim, wait for arrival and take one. Each vessel once per 12 hours.
 - It never interrupts a user session, collision alert or MOB.
-- Skip when the picture is too dark to be useful (open question: how to tell; night
-  from `environment.mode` is the simple version).
+- Daytime only: no pictures while `environment.mode` is `night`.
 - Webapp: the Pictures tab groups by day.
 - A time-lapse video is out of scope: encoding is too heavy for a small server.
 

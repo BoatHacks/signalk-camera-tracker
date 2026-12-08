@@ -18,27 +18,28 @@ SPEC §8. Needs [M20](m20-event-snapshots.md).
   set, or `navigation.state` is `anchored`) and only when the camera is idle. It returns
   home afterwards.
 - Widest zoom, level horizon.
+- At night (`environment.mode`) the round forces the camera's infrared night mode and
+  infrared light, then restores the previous settings, also after an abort or restart.
+  How far the light reaches is unknown, so try it first. Dahua backend only; other
+  cameras rely on their own day/night switching.
 - Webapp: pick a direction and step through its pictures over time.
 - No automatic detection of movement; a person compares.
-
-## Open question
-
-- At night most pictures will be black apart from anchor lights. Still useful?
 
 ## Test Strategy
 
 - Unit: bearing to pan with changing heading, skipped directions, anchored detection,
   abort on a user command or alarm.
-- Hardware: two rounds with the camera turned between them.
+- Hardware: two rounds with the camera turned between them, one in the dark.
 
 ## Implementation Steps
 
 - [ ] Round scheduler with tests
+- [ ] Infrared control in the driver, with restore
 - [ ] Settings
 - [ ] Compare view in the Pictures tab
 - [ ] SPEC, README, CHANGELOG
 
 ## Files to Create/Modify
 
-`src/snapshots/`, `src/tracker/session-manager.ts`, `src/geometry/`, `src/config.ts`,
+`src/snapshots/`, `src/camera/`, `src/tracker/session-manager.ts`, `src/geometry/`, `src/config.ts`,
 `public/`.

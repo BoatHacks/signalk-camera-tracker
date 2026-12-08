@@ -17,11 +17,11 @@ SPEC §3.4, §9; ARCHITECTURE §2.4;
 - Compose sentences from short recorded fragments (words, directions, numbers) shipped
   with the plugin. No speech engine: it is too heavy for a small server. The voice and
   its licence must allow redistribution.
-- Triggers: collision alert and, if built, anchor drag and MOB. Per camera, **off by
+- Triggers: collision alert and, if built, MOB. Per camera, **off by
   default**, with a volume setting and quiet hours.
 - One announcement per event and level; never two at once; silenced on acknowledge.
 - Siren and speech on the same camera: the siren wins.
-- Language: English first; fragments are per language.
+- Language: English.
 
 ## Open questions
 

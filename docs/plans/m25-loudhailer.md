@@ -2,7 +2,8 @@
 
 ## Overview
 
-Hold a button in the webapp and talk through the camera's speaker.
+Buttons in the webapp play recorded English phrases through the camera's speaker.
+Live talk may follow later.
 
 ## Relevant SPEC/ARCHITECTURE Sections
 
@@ -11,34 +12,30 @@ sender of [M24](m24-spoken-warnings.md).
 
 ## Approach
 
-- Browser: push to talk, capture at the microphone's rate, downsample to 8 kHz, send
-  short chunks to the plugin. The plugin encodes and forwards them to the camera.
-- Browsers allow the microphone only on `https://` pages (or `localhost`). On plain HTTP
-  show the button disabled with that reason.
-- One talker per camera; at most 60 s per press; the stream closes if chunks stop.
+- A short fixed list of phrases (for example "you are too close", "please fend off"),
+  recorded like the fragments of M24 and sent over the same talk stream.
+- Works on plain HTTP and on plotters.
+- One phrase at a time per camera, with a short pause between repeats.
 - Needs read/write access. A volume cap is set in the plugin configuration.
-- Dahua only. Not available on the oldest supported browsers if they lack the audio
-  APIs; hide it there.
+- Dahua only.
+- Later, not planned in detail: push to talk, which browsers allow only on `https://`.
 
 ## Open questions
 
-- Is this wanted without HTTPS? Playing short recorded phrases from buttons would work
-  anywhere and could be the first version.
-- Latency over the boat network.
+- Which phrases?
 
 ## Test Strategy
 
-- Unit: downsampling, chunk limits, one talker, time-out, permissions.
-- Webapp: secure-context and permission-denied states.
+- Unit: phrase list, one at a time, repeat limit, permissions.
 - Hardware: **only with the owner present and agreeing**.
 
 ## Implementation Steps
 
-- [ ] Decide on HTTPS or phrase buttons
-- [ ] Route and session handling with tests
-- [ ] Browser capture and push-to-talk button
+- [ ] Agree the phrases and record them
+- [ ] Route and playback with tests
+- [ ] Webapp buttons
 - [ ] README, CHANGELOG
 
 ## Files to Create/Modify
 
-`src/audio/`, `src/api/routes.ts`, `src/config.ts`, `public/`.
+`src/audio/`, `audio/`, `src/api/routes.ts`, `src/config.ts`, `public/`.

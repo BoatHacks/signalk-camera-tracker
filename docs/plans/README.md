@@ -26,22 +26,22 @@ Ordered so each one is testable before the next relies on it: pure logic first, 
 
 ## Proposed features
 
-Planned, not built, in no fixed order. "Needs" lists what has to exist first.
+Planned, not built. M16 and M20 come first; otherwise no fixed order. "Needs" lists what
+has to exist first. Anchor watch ([M22](m22-anchor-watch.md)) was dropped.
 
-| #   | Feature                                          | Needs    |
-| --- | ------------------------------------------------ | -------- |
-| M14 | [Man overboard tracking](m14-man-overboard.md)   |          |
-| M15 | [Tap to aim and correct](m15-tap-to-aim.md)      |          |
-| M16 | [Caption on the picture](m16-picture-caption.md) |          |
-| M17 | [What am I looking at?](m17-in-view.md)          |          |
-| M18 | [View buttons](m18-view-buttons.md)              |          |
-| M19 | [Lookout round](m19-lookout-round.md)            |          |
-| M20 | [Event snapshots](m20-event-snapshots.md)        |          |
-| M21 | [Passage album](m21-passage-album.md)            | M20      |
-| M22 | [Anchor watch](m22-anchor-watch.md)              | M14, M20 |
-| M23 | [Neighbour check](m23-neighbour-check.md)        | M20      |
-| M24 | [Spoken warnings](m24-spoken-warnings.md)        |          |
-| M25 | [Loudhailer](m25-loudhailer.md)                  | M24      |
+| #   | Feature                                          | Needs |
+| --- | ------------------------------------------------ | ----- |
+| M14 | [Man overboard tracking](m14-man-overboard.md)   |       |
+| M15 | [Tap the chart to aim](m15-tap-to-aim.md)        |       |
+| M16 | [Caption on the picture](m16-picture-caption.md) |       |
+| M17 | [What am I looking at?](m17-in-view.md)          |       |
+| M18 | [View buttons](m18-view-buttons.md)              |       |
+| M19 | [Lookout round](m19-lookout-round.md)            |       |
+| M20 | [Event snapshots](m20-event-snapshots.md)        |       |
+| M21 | [Passage album](m21-passage-album.md)            | M20   |
+| M23 | [Neighbour check](m23-neighbour-check.md)        | M20   |
+| M24 | [Spoken warnings](m24-spoken-warnings.md)        |       |
+| M25 | [Loudhailer](m25-loudhailer.md)                  | M24   |
 
 ## Open questions that gate milestones (SPEC §13)
 
