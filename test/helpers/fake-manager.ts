@@ -31,6 +31,7 @@ export function makeManager(
     resumeTracking?: boolean;
     store?: SessionStore;
     captionStore?: SessionStore;
+    pictureDir?: string;
     /** Extra settings for the camera "mast". */
     mast?: Record<string, unknown>;
     settings?: Record<string, unknown>;
@@ -103,6 +104,7 @@ export function makeManager(
     autoRun: false,
     ...(over.store && { store: over.store }),
     ...(over.captionStore && { captionStore: over.captionStore }),
+    ...(over.pictureDir && { pictureDir: over.pictureDir }),
     ...(over.onProblem && { onProblem: over.onProblem }),
     saveFollow: (c) => saved.push({ id: c.id, on: c.followClosest === true }),
   });

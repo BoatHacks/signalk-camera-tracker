@@ -123,3 +123,20 @@ describe("routes", () => {
     expect(Buffer.isBuffer(out.body)).toBe(true);
   });
 });
+
+describe("picture routes", () => {
+  it("takes pictures with write access and lets read-only users look", async () => {
+    const { access } = setup();
+    expect(access.get("POST /cameras/:id/pictures")).toBe("readwrite");
+    expect(access.get("GET /pictures")).toBe("readonly");
+    expect(access.get("GET /pictures/:date/:name")).toBe("readonly");
+    expect(access.get("POST /pictures/:date/:name/keep")).toBe("readwrite");
+    expect(access.get("POST /pictures/:date/:name/delete")).toBe("readwrite");
+  });
+
+  it("says so when there is nowhere to keep pictures", async () => {
+    const { call } = setup();
+    expect((await call("POST /cameras/:id/pictures", "mast")).status).toBe(409);
+    expect((await call("GET /pictures")).body).toEqual([]);
+  });
+});

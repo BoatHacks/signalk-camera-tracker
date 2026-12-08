@@ -1,3 +1,4 @@
+import { tinyJpeg } from "./jpeg.js";
 import {
   CameraError,
   type Caption,
@@ -120,10 +121,10 @@ export class FakeDriver implements CameraDriver {
     return { ...this.current };
   }
   snapshot() {
-    return Promise.resolve({
-      contentType: "image/jpeg",
-      data: Buffer.from([0xff, 0xd8]),
-    });
+    return Promise.resolve({ contentType: "image/jpeg", data: tinyJpeg() });
+  }
+  info() {
+    return Promise.resolve({ make: "Fake", model: "F1" });
   }
   close() {
     this.commands.push("close");
