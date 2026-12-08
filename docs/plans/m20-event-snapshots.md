@@ -12,12 +12,9 @@ SPEC §8 (persistence), §10.2; ARCHITECTURE §9.
 
 ## Approach
 
-- Store under the plugin's data directory: `snapshots/<date>/<time>-<camera>.jpg`, and
-  beside it two files of the same name:
-  - `.json`: why it was taken, camera, pose, target id, name, range, bearing.
-  - `.signalk.json.gz`: the whole Signal K data tree (`app.signalk.retrieve()`) as it
-    was when the picture was taken. Compressed: a boat's tree of 45 vessels measured
-    554 kB, 49 kB gzipped.
+- Store under the plugin's data directory: `snapshots/<date>/<time>-<camera>.jpg` and a
+  small `.json` file beside it (why it was taken, camera, pose, own position, target id,
+  name, range, bearing). No export of the Signal K data tree.
 - Every picture gets EXIF written by the plugin; the reference camera's JPEGs carry
   none.
   - Time: original and digitised time with milliseconds and UTC offset; GPS date and
@@ -31,17 +28,15 @@ SPEC §8 (persistence), §10.2; ARCHITECTURE §9.
     taken.
   - A value that is not known is left out, never guessed. The reference camera does not
     report exposure time, aperture or ISO for a picture.
-- The three files are saved, kept and deleted together, and all count towards the size
-  limit.
+- Picture and details are saved, kept and deleted together, and both count towards the
+  size limit.
 - Limits: a size cap (default 2 GB) and an age cap (default 90 days); the oldest go
   first. Pictures marked "keep" are exempt. Stop saving when the disk is nearly full.
 - Triggers: "Take picture" button; collision alert and MOB, once on arrival at the
   target and again after 30 s. Each trigger has its own setting, off by default.
-- Webapp: a Pictures tab with thumbnails, details, keep, download (all three files),
-  delete.
-- Pictures can show other boats and people, EXIF carries the own position, and the data
-  tree holds everything Signal K knew. All stay on the server and are never uploaded;
-  viewing needs the same access as the live video, deleting needs read/write.
+- Webapp: a Pictures tab with thumbnails, details, keep, download, delete.
+- Pictures can show other boats and people, and EXIF carries the own position. They stay
+  on the server and are never uploaded; viewing needs the same access as the live video, deleting needs read/write.
 
 ## Open question
 
@@ -51,14 +46,13 @@ SPEC §8 (persistence), §10.2; ARCHITECTURE §9.
 ## Test Strategy
 
 - Unit with a temporary directory: naming, metadata, caps, keep, disk-full, path
-  traversal in the download route, triggers, EXIF read back with an independent reader,
-  missing values left out, the data tree round trip.
+  traversal in the download route, triggers, EXIF read back with an independent reader, missing values left out.
 - Hardware: one picture through the button; check size and time to save.
 
 ## Implementation Steps
 
 - [ ] Snapshot store with tests
-- [ ] EXIF writer and data tree export, with tests
+- [ ] EXIF writer, with tests
 - [ ] Routes and the button
 - [ ] Event triggers
 - [ ] Pictures tab
