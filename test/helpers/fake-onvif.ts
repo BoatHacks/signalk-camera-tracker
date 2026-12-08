@@ -66,6 +66,14 @@ export async function startFakeOnvif(
         "GetStatus",
         "GetSnapshotUri",
       ];
+      if (action === "CreateOSD") {
+        const token = `OSD${calls.filter((c) => c.action === action).length}`;
+        return res.end(
+          envelope(
+            `<CreateOSDResponse><OSDToken>${token}</OSDToken></CreateOSDResponse>`,
+          ),
+        );
+      }
       res.end(
         recorded.includes(action)
           ? fixture(action)

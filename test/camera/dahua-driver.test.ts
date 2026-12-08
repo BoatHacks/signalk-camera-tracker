@@ -349,3 +349,39 @@ describe("restartPtz", () => {
     expect(fake.rpc).not.toContain("ptz.restartPtz");
   });
 });
+
+describe("caption", () => {
+  const sent = () =>
+    fake.requests
+      .filter((r) => r.includes("setConfig"))
+      .map((r) => Object.fromEntries(new URLSearchParams(r.split("?")[1])));
+  const title = "VideoWidget[0].CustomTitle[1]";
+  const size = "VideoWidget[0].FontSize";
+
+  it("writes the lines in the small or the camera's own font size", async () => {
+    const memo = await driver.captionPrepare();
+    await driver.caption({ lines: ["A & B", "two|"], small: true }, memo);
+    await driver.caption({ lines: ["Alert 045°"], small: false }, memo);
+    expect(sent()[0]).toMatchObject({
+      [`${title}.Text`]: "A & B|two ",
+      [`${title}.EncodeBlend`]: "true",
+      [size]: "32",
+    });
+    expect(sent()[1]).toMatchObject({
+      [`${title}.Text`]: "Alert 045°",
+      [size]: "10",
+    });
+  });
+
+  it("puts the camera's settings back", async () => {
+    const memo = await driver.captionPrepare();
+    await driver.caption(undefined, memo);
+    expect(sent()[0]).toMatchObject({
+      [`${title}.Text`]: " ",
+      [`${title}.EncodeBlend`]: "false",
+      [`${title}.Rect[0]`]: "5321",
+      [`${title}.TextAlign`]: "2",
+      [size]: "10",
+    });
+  });
+});

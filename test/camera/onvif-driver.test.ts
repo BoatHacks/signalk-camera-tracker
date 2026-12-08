@@ -188,3 +188,28 @@ describe("pose and moves", () => {
     expect(s.data[0]).toBe(0xff);
   });
 });
+
+describe("caption", () => {
+  const actions = () =>
+    fake.calls.map((c) => c.action).filter((a) => a.endsWith("OSD"));
+
+  it("creates text lines, updates them and removes them", async () => {
+    const driver = make();
+    let memo = await driver.captionPrepare();
+    memo = await driver.caption({ lines: ["A <B>", "two"], small: true }, memo);
+    expect(memo).toEqual({ tokens: "OSD1,OSD2" });
+    expect(lastCall("CreateOSD")!.body).toContain("two");
+    memo = await driver.caption({ lines: ["C & D"], small: true }, memo);
+    expect(lastCall("SetOSD")!.body).toContain("C &amp; D");
+    expect(memo).toEqual({ tokens: "OSD1" });
+    memo = await driver.caption(undefined, memo);
+    expect(memo).toEqual({});
+    expect(actions()).toEqual([
+      "CreateOSD",
+      "CreateOSD",
+      "SetOSD",
+      "DeleteOSD",
+      "DeleteOSD",
+    ]);
+  });
+});

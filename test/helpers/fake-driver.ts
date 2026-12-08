@@ -1,5 +1,7 @@
 import {
   CameraError,
+  type Caption,
+  type CaptionMemo,
   type CameraCaps,
   type CameraDriver,
   type CameraPose,
@@ -42,6 +44,19 @@ export class FakeDriver implements CameraDriver {
     return new Promise<void>((resolve) => {
       this.finishRestart = resolve;
     });
+  }
+  /** What was written onto the picture; undefined = cleared. */
+  captions: (Caption | undefined)[] = [];
+  memos: CaptionMemo[] = [];
+  captionError: Error | undefined;
+  captionPrepare() {
+    return Promise.resolve({ before: "mast" });
+  }
+  caption(content: Caption | undefined, memo: CaptionMemo) {
+    if (this.captionError) return Promise.reject(this.captionError);
+    this.captions.push(content);
+    this.memos.push(memo);
+    return Promise.resolve(memo);
   }
   sirenModel = false;
   hasSiren() {

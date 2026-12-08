@@ -107,6 +107,22 @@ export async function startFakeDahua(
         return res.end("error");
       }
       if (url.includes("getCurrentProtocolCaps")) return res.end(caps);
+      if (url.includes("getConfig&name=VideoWidget"))
+        return res.end(
+          [
+            "FontSize=10",
+            "CustomTitle[1].EncodeBlend=false",
+            "CustomTitle[1].PreviewBlend=false",
+            "CustomTitle[1].Rect[0]=5321",
+            "CustomTitle[1].Rect[1]=7450",
+            "CustomTitle[1].Rect[2]=7942",
+            "CustomTitle[1].Rect[3]=7888",
+            "CustomTitle[1].Text= ",
+            "CustomTitle[1].TextAlign=2",
+          ]
+            .map((line) => `table.VideoWidget[0].${line}\r\n`)
+            .join(""),
+        );
       if (url.includes("getDeviceType")) return res.end(`type=${model}\r\n`);
       if (url.includes("action=getStatus")) return res.end(status);
       if (url.includes("snapshot.cgi")) {
