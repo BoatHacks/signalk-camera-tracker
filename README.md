@@ -37,7 +37,7 @@ With this switched on, the camera follows the nearest AIS vessel or radar target
 
 ## Caption on the picture
 
-Switch on **Write a caption onto the picture** for a camera, and it shows what the camera is tracking in its own video, so every stream and recording has it: name and MMSI in a small font, or during a collision alert the name, range, true bearing, speed, CPA and TCPA in the camera's normal size. Distances are in metres below a nautical mile.
+Switch on **Write a caption onto the picture** for a camera, and it shows what the camera is doing in its own video, so every stream and recording has it: the state (acquiring, tracking, out-of-range or lost), name and MMSI in a small font, or during a collision alert the state, name, range, true bearing, speed, CPA and TCPA in the camera's normal size. The webapp then drops its own state label from the picture; it keeps it when idle, on errors and for cameras without a caption. Distances are in metres below a nautical mile.
 
 - **Dahua backend:** uses the camera's second custom title, and restores it afterwards. The camera has one font size for all its text, so the date and time shrink with the small caption.
 - **ONVIF backend:** adds text overlays and removes them afterwards, in the camera's own font size. Some cameras keep the removed text stored; the reference Dahua also overwrites its channel name when driven this way, so use the Dahua backend for it.

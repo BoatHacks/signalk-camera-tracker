@@ -16,6 +16,8 @@ export interface CaptionStore {
 interface State {
   driver: CameraDriver;
   memo?: CaptionMemo | undefined;
+  /** A caption is on the picture. */
+  visible?: boolean;
   /** What was last asked for, as text; "" = no caption. */
   wanted: string;
   writtenAt: number;
@@ -56,6 +58,11 @@ export class Captions {
     this.enqueue(id, state, content);
   }
 
+  /** Whether the camera's picture has a caption right now. */
+  visible(id: string): boolean {
+    return this.states.get(id)?.visible === true;
+  }
+
   /** Remove captions left on a picture from before. */
   reset(): void {
     for (const [id, state] of this.states) {
@@ -92,8 +99,10 @@ export class Captions {
       const memo = await driver.caption!(content, state.memo);
       state.memo = content ? memo : undefined;
       this.remember(id, state.memo);
+      state.visible = content !== undefined;
       delete state.reported;
     } catch (e) {
+      state.visible = false;
       // Ask again next time.
       state.wanted = content ? "" : "?";
       const message = `caption: ${e instanceof Error ? e.message : "failed"}`;

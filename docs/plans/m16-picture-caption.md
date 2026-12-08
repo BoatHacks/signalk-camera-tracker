@@ -14,11 +14,13 @@ SPEC §6.2, §9; ARCHITECTURE §2.4 (driver);
 
 - Dahua backend: the camera's second custom title (`VideoWidget`), saved before use and
   restored afterwards. ONVIF backend: `CreateOSD`, `SetOSD`, `DeleteOSD`.
-- Normal tracking: name and MMSI only, font size 32. Targets without an MMSI show the
+- The first line is the state (acquiring, tracking, out-of-range, lost); the webapp hides
+  its own state label over the video while the caption carries it.
+- Normal tracking: then name and MMSI only, font size 32. Targets without an MMSI show the
   name alone.
 - Collision alert: name, range, bearing, speed, CPA and TCPA (the last two when the
   notification provides them), in the camera's own font size.
-- Not tracking: nothing.
+- Idle, error or recalibrating: nothing; the webapp's label says it.
 - What the driver needs to undo a caption is stored in the plugin's data directory, so a
   caption left by a crash is removed at the next start.
 - Written at most every 2 s and only on change. Aiming never waits for it.

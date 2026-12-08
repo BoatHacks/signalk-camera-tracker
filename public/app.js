@@ -19,6 +19,7 @@ import {
   positionTarget,
   selfValue,
   stateText,
+  captionShowsState,
   themeFor,
   updateList,
   zoomTicks,
@@ -141,6 +142,8 @@ const track = (target) =>
 
 function show(session) {
   $("state").textContent = stateText(session);
+  // The camera's own caption already says it, where the picture is shown.
+  $("state").hidden = videoShown && captionShowsState(session);
   $("followclosest").checked = session.followClosest === true;
   if (session.state !== "offline" && !zoomSending) {
     const auto = session.fixedZoom === undefined;
@@ -339,6 +342,8 @@ let videoShown = true;
 
 function showVideo(shown) {
   videoShown = shown;
+  // Until the next reading says whether the picture carries it.
+  $("state").hidden = false;
   $("showvideo").setAttribute("aria-pressed", String(shown));
   $("videocard").hidden = !shown;
   // The state belongs over the picture, or else on top of the readout.

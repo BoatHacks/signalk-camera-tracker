@@ -39,6 +39,11 @@ export function loadWaypoints(): Promise<
 export function selfValue(path: string): Promise<unknown>;
 export function applyMode(root: HTMLElement): Promise<void>;
 export function api(path: string, body?: unknown): Promise<unknown>;
+export function captionShowsState(session: {
+  state: string;
+  captioned?: boolean;
+  recalibrating?: boolean;
+}): boolean;
 export function stateText(session: {
   state: string;
   error?: string;

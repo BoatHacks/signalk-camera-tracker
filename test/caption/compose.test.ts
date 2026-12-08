@@ -39,7 +39,7 @@ const target = (over: object) => ({
 describe("composeCaption", () => {
   it("shows name and MMSI in the small font", () => {
     expect(composeCaption(snapshot())).toEqual({
-      lines: ["Sea Wolf", "MMSI 244060000"],
+      lines: ["TRACKING", "Sea Wolf", "MMSI 244060000"],
       small: true,
     });
   });
@@ -47,6 +47,7 @@ describe("composeCaption", () => {
   it("does not repeat the MMSI of a vessel without a name", () => {
     for (const label of [SHIP, "244060000"]) {
       expect(composeCaption(snapshot(target({ label })))?.lines).toEqual([
+        "TRACKING",
         "MMSI 244060000",
       ]);
     }
@@ -56,7 +57,7 @@ describe("composeCaption", () => {
     const shot = snapshot(
       target({ kind: "position", id: "position", label: "Harbour light" }),
     );
-    expect(composeCaption(shot)?.lines).toEqual(["Harbour light"]);
+    expect(composeCaption(shot)?.lines).toEqual(["TRACKING", "Harbour light"]);
   });
 
   it("adds motion, CPA and TCPA during a collision alert", () => {
@@ -67,7 +68,8 @@ describe("composeCaption", () => {
       }),
     ).toEqual({
       lines: [
-        "COLLISION ALERT  Sea Wolf",
+        "COLLISION ALERT  TRACKING",
+        "Sea Wolf",
         "650 m  045°  6.2 kn",
         "CPA 90 m  TCPA 3:20",
       ],
@@ -82,20 +84,35 @@ describe("composeCaption", () => {
     });
     shot.aim!.info.range = 2778;
     expect(composeCaption(shot, { tcpa: -5 })?.lines).toEqual([
-      "COLLISION ALERT  Sea Wolf",
+      "COLLISION ALERT  TRACKING",
+      "Sea Wolf",
       "1.5 nm  045°",
     ]);
   });
 
-  it("is empty unless the camera is looking at a target", () => {
-    for (const state of ["idle", "out-of-range", "lost", "error"] as const) {
+  it("names the state, also when the target cannot be seen", () => {
+    for (const state of ["acquiring", "out-of-range", "lost"] as const) {
+      expect(composeCaption(snapshot({ state }))?.lines[0]).toBe(
+        state.toUpperCase(),
+      );
+    }
+    const first = snapshot({ state: "acquiring" });
+    delete first.target;
+    expect(composeCaption(first)?.lines).toEqual(["ACQUIRING"]);
+    expect(composeCaption(snapshot({ attitude: "stale" }))?.lines[0]).toBe(
+      "TRACKING, NO ROLL/PITCH",
+    );
+  });
+
+  it("is empty when idle, in error or recalibrating", () => {
+    for (const state of ["idle", "error"] as const) {
       expect(composeCaption(snapshot({ state }))).toBeUndefined();
     }
-    expect(composeCaption(snapshot({ state: "acquiring" }))).toBeDefined();
+    expect(composeCaption(snapshot({ recalibrating: true }))).toBeUndefined();
   });
 
   it("keeps lines short and free of the camera's line separator", () => {
-    const [line] = composeCaption(
+    const [, line] = composeCaption(
       snapshot(target({ label: `A|B\n${"x".repeat(80)}` })),
     )!.lines;
     expect(line).toHaveLength(48);

@@ -33,13 +33,16 @@ describe("caption on the picture", () => {
     const t = setup();
     await t.follow();
     await t.after(2);
+    const state = `${t.manager.session("mast")!.state.toUpperCase()}, NO ROLL/PITCH`;
+    expect(t.manager.session("mast")!.captioned).toBe(true);
     expect(t.driver.captions).toEqual([
-      { lines: ["Sea Wolf", "MMSI 244060000"], small: true },
+      { lines: [state, "Sea Wolf", "MMSI 244060000"], small: true },
     ]);
     await t.manager.stop("mast");
     await t.after(0);
     expect(t.driver.captions.at(-1)).toBeUndefined();
     expect(t.driver.captions).toHaveLength(2);
+    expect(t.manager.session("mast")).not.toHaveProperty("captioned");
   });
 
   it("is off unless switched on for the camera", async () => {
@@ -56,7 +59,8 @@ describe("caption on the picture", () => {
     await t.after(2);
     const caption = t.driver.captions.at(-1)!;
     expect(caption.small).toBe(false);
-    expect(caption.lines[0]).toBe("COLLISION ALERT  Sea Wolf");
+    expect(caption.lines[0]).toMatch(/^COLLISION ALERT {2}/);
+    expect(caption.lines[1]).toBe("Sea Wolf");
     expect(caption.lines.at(-1)).toBe("TCPA 3:20");
   });
 

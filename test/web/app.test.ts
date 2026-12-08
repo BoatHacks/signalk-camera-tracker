@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 /// <reference lib="dom" />
+import { captionShowsState } from "../../public/lib.js";
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -126,6 +127,16 @@ describe("webapp", () => {
   it("lays the state over the picture", async () => {
     await vi.waitFor(() => expect(el("state").textContent).toBe("idle"));
     expect(el("state").parentElement!.contains(el("video"))).toBe(true);
+  });
+
+  it("leaves the state to the camera's caption, except when idle", () => {
+    expect(captionShowsState({ state: "tracking", captioned: true })).toBe(
+      true,
+    );
+    expect(captionShowsState({ state: "tracking" })).toBe(false);
+    for (const state of ["idle", "error", "offline"]) {
+      expect(captionShowsState({ state, captioned: true })).toBe(false);
+    }
   });
 
   it("takes day or night from the boat and colours the state", async () => {

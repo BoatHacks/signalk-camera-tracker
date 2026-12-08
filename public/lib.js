@@ -277,6 +277,15 @@ export function zoomTicks(min, max) {
 }
 
 /** The session in one line, as shown over the picture. */
+export function captionShowsState(session) {
+  return (
+    session.captioned === true &&
+    !session.recalibrating &&
+    ["acquiring", "tracking", "out-of-range", "lost"].indexOf(session.state) >=
+      0
+  );
+}
+
 export function stateText(session) {
   let text = session.error
     ? `${session.state}: ${session.error}`

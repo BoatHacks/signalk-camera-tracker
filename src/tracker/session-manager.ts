@@ -156,6 +156,7 @@ export class SessionManager {
       ...snapshot,
       ...(entry?.fixedZoom !== undefined && { fixedZoom: entry.fixedZoom }),
       ...(entry?.recalibrating && { recalibrating: true }),
+      ...(this.captions.visible(id) && { captioned: true }),
       ...(this.automatic.get(id) === "alert" && { collisionAlert: true }),
       ...(this.following(id) && { followClosest: true }),
     };

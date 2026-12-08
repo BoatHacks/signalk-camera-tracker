@@ -65,7 +65,7 @@ A camera that responds to alerts starts a session on the alerting vessel, marked
 
 ### 3.5 Picture caption
 
-While a camera with the caption switched on is acquiring or tracking, its picture shows the target's name and MMSI; during a collision alert, name, range, true bearing, speed, CPA and TCPA, in a larger font where the camera allows. Otherwise it shows nothing. Written at most every 2 s, removed when tracking ends and on plugin stop, and a caption left over from a crash is removed at the next start.
+While a camera with the caption switched on is acquiring, tracking, out of range or lost, its picture shows that state and the target's name and MMSI; during a collision alert, state, name, range, true bearing, speed, CPA and TCPA, in a larger font where the camera allows. Otherwise it shows nothing. The webapp's state label over the video is hidden while the caption carries the state. Written at most every 2 s, removed when tracking ends and on plugin stop, and a caption left over from a crash is removed at the next start.
 
 ## 4. Data Model
 

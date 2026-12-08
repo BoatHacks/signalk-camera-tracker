@@ -43,6 +43,8 @@ export interface TrackerSnapshot {
   followClosest?: boolean;
   /** Zoom set by hand, as a fraction of the camera's range; absent = automatic. */
   fixedZoom?: number;
+  /** The camera's picture carries a caption saying what it is doing. */
+  captioned?: boolean;
   /** The camera is restarting its PTZ drive and takes no moves. */
   recalibrating?: boolean;
   updatedAt: number;
