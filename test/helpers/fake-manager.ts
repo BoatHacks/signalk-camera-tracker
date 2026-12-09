@@ -171,6 +171,13 @@ export function makeManager(
   };
   /** Make own position and heading current, as live sensors would. */
   const renew = (now: number) => {
+    // Other vessels' positions too, so long tests do not turn them stale.
+    for (const vessel of Object.values(others)) {
+      const position = (
+        vessel as { navigation?: { position?: { timestamp?: string } } }
+      ).navigation?.position;
+      if (position) position.timestamp = new Date(now).toISOString();
+    }
     for (const path of ["navigation.position", "navigation.headingTrue"]) {
       (data.getSelfPath(path) as { timestamp: string }).timestamp = new Date(
         now,

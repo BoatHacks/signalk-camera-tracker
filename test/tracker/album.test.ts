@@ -27,7 +27,6 @@ function setup(
     now: () => now,
     pictureDir: dir,
   });
-  made.place(SHIP); // nobody close unless a test puts them there
   made.own(UNDER_WAY, "day");
   const list = () => made.manager.pictures!.list();
   const reasons = async () => (await list()).map((p) => p.reason);
@@ -35,6 +34,7 @@ function setup(
     now += seconds * 1000;
     made.renew(now);
     await made.manager.poll();
+    await made.manager.tick("mast");
     await made.manager.settled();
   };
   /** Let the camera arrive, as its own timer would. */
@@ -56,15 +56,18 @@ describe("passage album: interval pictures", () => {
     expect(await t.list()).toHaveLength(2);
   });
 
-  it("follows the interval setting, and none at 0", async () => {
+  it("follows the interval setting", async () => {
     const t = setup({ album: true }, { albumIntervalMinutes: 5 });
     await t.after(0);
     await t.after(5 * MINUTE);
     expect(await t.list()).toHaveLength(2);
-    const none = setup({ album: true }, { albumIntervalMinutes: 0 });
-    await none.after(0);
-    await none.after(HOUR);
-    expect(await none.list()).toEqual([]);
+  });
+
+  it("takes none with an interval of 0", async () => {
+    const t = setup({ album: true }, { albumIntervalMinutes: 0 });
+    await t.after(0);
+    await t.after(HOUR);
+    expect(await t.list()).toEqual([]);
   });
 
   it("is off unless switched on for the camera", async () => {

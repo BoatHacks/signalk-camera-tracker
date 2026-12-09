@@ -45,15 +45,7 @@ function reply(path: string, body: unknown): unknown {
     return { panZero: 12.34, tiltError: 0.2, range: 900, applied };
   }
   if (path.startsWith("/pictures") && body === undefined) {
-    return [
-      {
-        id: "2026-12-08/120000-000-mast.jpg",
-        keep: false,
-        takenAt: "2026-12-08T12:00:00Z",
-        reason: "button",
-        target: "Sea <b>Wolf</b>",
-      },
-    ];
+    return pictureList;
   }
   if (
     path === "/cameras/mast/views" ||
@@ -102,6 +94,17 @@ function reply(path: string, body: unknown): unknown {
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T;
+const onePicture = [
+  {
+    id: "2026-12-08/120000-000-mast.jpg",
+    keep: false,
+    takenAt: "2026-12-08T12:00:00Z",
+    reason: "button",
+    target: "Sea <b>Wolf</b>",
+  },
+];
+let pictureList: unknown[] = onePicture;
+
 const loudhailer: { enabled: boolean; speaking?: string; phrases: unknown[] } =
   {
     enabled: true,
@@ -410,6 +413,49 @@ describe("webapp", () => {
     await vi.waitFor(() =>
       expect(el("pictures").querySelector("img")).toBeNull(),
     );
+  });
+
+  it("groups the pictures by day, with a heading for each", async () => {
+    pictureList = [
+      {
+        id: "2026-12-09/150000-000-mast.jpg",
+        takenAt: "2026-12-09T15:00:00Z",
+        reason: "passage interval",
+      },
+      {
+        id: "2026-12-09/090000-000-mast.jpg",
+        takenAt: "2026-12-09T09:00:00Z",
+        reason: "passage vessel",
+        target: "Sea Wolf",
+      },
+      {
+        id: "2026-12-08/120000-000-mast.jpg",
+        takenAt: "2026-12-08T12:00:00Z",
+        reason: "button",
+      },
+    ];
+    el("tab-targets").click();
+    el("tab-pictures").click();
+    await vi.waitFor(() =>
+      expect(el("pictures").querySelectorAll("img")).toHaveLength(3),
+    );
+    const kinds = Array.from(el("pictures").children).map((c) =>
+      c.classList.contains("day") ? "day" : "picture",
+    );
+    expect(kinds).toEqual(["day", "picture", "picture", "day", "picture"]);
+    const days = Array.from(el("pictures").querySelectorAll(".day")).map(
+      (d) => d.textContent,
+    );
+    expect(days[0]).not.toEqual(days[1]);
+    expect(days[0]!.length).toBeGreaterThan(3);
+    // Deleting the last picture of a day takes its heading with it.
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const remove = el("pictures").querySelectorAll("li:last-child button")[1]!;
+    (remove as HTMLElement).click();
+    await vi.waitFor(() =>
+      expect(el("pictures").querySelectorAll(".day")).toHaveLength(1),
+    );
+    pictureList = onePicture;
   });
 
   it("offers the four directions and the saved views on the Manual tab", async () => {
