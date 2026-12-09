@@ -110,6 +110,18 @@ describe("mergeSettings cameras", () => {
     });
   });
 
+  it("keeps the down angle of the view buttons within 0 to 90 degrees", () => {
+    const angle = (viewDownAngle: unknown) =>
+      mergeSettings({ cameras: [{ ...valid, viewDownAngle }] }).settings
+        .cameras[0]?.viewDownAngle;
+    expect(angle(35)).toBe(35);
+    expect(angle(0)).toBe(0);
+    expect(angle(120)).toBe(90);
+    expect(angle(-5)).toBe(0);
+    expect(angle("steep")).toBeUndefined();
+    expect(angle(undefined)).toBeUndefined();
+  });
+
   it("keeps a plausible hfovWide and ignores an implausible one", () => {
     const ok = mergeSettings({ cameras: [{ ...valid, hfovWide: 98 }] });
     expect(ok.settings.cameras[0]?.hfovWide).toBe(98);

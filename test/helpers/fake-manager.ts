@@ -31,6 +31,7 @@ export function makeManager(
     resumeTracking?: boolean;
     store?: SessionStore;
     captionStore?: SessionStore;
+    viewStore?: SessionStore;
     pictureDir?: string;
     /** Extra settings for the camera "mast". */
     mast?: Record<string, unknown>;
@@ -104,6 +105,7 @@ export function makeManager(
     autoRun: false,
     ...(over.store && { store: over.store }),
     ...(over.captionStore && { captionStore: over.captionStore }),
+    ...(over.viewStore && { viewStore: over.viewStore }),
     ...(over.pictureDir && { pictureDir: over.pictureDir }),
     // The test machine's disk must not matter.
     freeBytes: () => Promise.resolve(1e12),

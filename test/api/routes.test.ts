@@ -22,7 +22,12 @@ function setup(started = true) {
   registerRoutes({ ...scoped("admin"), access: scoped }, () =>
     started ? made.manager : undefined,
   );
-  async function call(route: string, id?: string, body?: unknown) {
+  async function call(
+    route: string,
+    id?: string,
+    body?: unknown,
+    more: Record<string, string> = {},
+  ) {
     const out: { status: number; body?: unknown; type?: string } = {
       status: 200,
     };
@@ -42,7 +47,10 @@ function setup(started = true) {
         out.body = value;
       },
     };
-    await routes.get(route)!({ params: id ? { id } : {}, body }, res);
+    await routes.get(route)!(
+      { params: { ...(id ? { id } : {}), ...more }, body },
+      res,
+    );
     return out;
   }
   return { call, access, ...made };
@@ -138,5 +146,75 @@ describe("picture routes", () => {
     const { call } = setup();
     expect((await call("POST /cameras/:id/pictures", "mast")).status).toBe(409);
     expect((await call("GET /pictures")).body).toEqual([]);
+  });
+});
+
+describe("view routes", () => {
+  it("lets read-write users look and go, and only administrators change them", () => {
+    const { access } = setup();
+    expect(access.get("GET /cameras/:id/views")).toBe("readonly");
+    expect(access.get("POST /cameras/:id/views/:name/go")).toBe("readwrite");
+    expect(access.get("POST /cameras/:id/views")).toBe("admin");
+    expect(access.get("POST /cameras/:id/views/:name/delete")).toBe("admin");
+  });
+
+  it("saves, lists, goes to and deletes a view", async () => {
+    const { call } = setup();
+    expect(
+      (await call("POST /cameras/:id/views", "mast", { name: "Dock" })).status,
+    ).toBe(200);
+    const list = (await call("GET /cameras/:id/views", "mast")).body as {
+      saved: unknown[];
+    };
+    expect(list.saved).toEqual([{ name: "Dock" }]);
+    const go = await call(
+      "POST /cameras/:id/views/:name/go",
+      "mast",
+      {},
+      {
+        name: "Dock",
+      },
+    );
+    expect(go.status).toBe(200);
+    const gone = await call(
+      "POST /cameras/:id/views/:name/delete",
+      "mast",
+      {},
+      {
+        name: "Dock",
+      },
+    );
+    expect(gone.status).toBe(200);
+    const again = await call(
+      "POST /cameras/:id/views/:name/delete",
+      "mast",
+      {},
+      {
+        name: "Dock",
+      },
+    );
+    expect(again.status).toBe(404);
+  });
+
+  it("answers a bad name with 400 and an unknown view with 404", async () => {
+    const { call } = setup();
+    expect(
+      (await call("POST /cameras/:id/views", "mast", { name: "Ahead" })).status,
+    ).toBe(400);
+    expect((await call("POST /cameras/:id/views", "mast", {})).status).toBe(
+      400,
+    );
+    expect(
+      (
+        await call(
+          "POST /cameras/:id/views/:name/go",
+          "mast",
+          {},
+          {
+            name: "nowhere",
+          },
+        )
+      ).status,
+    ).toBe(404);
   });
 });
