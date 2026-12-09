@@ -27,7 +27,8 @@ Ordered so each one is testable before the next relies on it: pure logic first, 
 ## Proposed features
 
 Planned; ✅ marks those already built. No fixed order for the rest. "Needs" lists what
-has to exist first. Anchor watch ([M22](m22-anchor-watch.md)) was dropped.
+has to exist first. Anchor watch ([M22](m22-anchor-watch.md)) and tap the chart to aim
+([M15](m15-tap-to-aim.md)) were dropped.
 
 | #   | Feature                                             | Needs |
 | --- | --------------------------------------------------- | ----- |

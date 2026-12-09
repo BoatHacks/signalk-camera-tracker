@@ -1,5 +1,8 @@
 # Implementation Plan: M15 Tap the chart to aim
 
+**Dropped, not to be built as a separate feature.** Kept for reference. Choosing a vessel
+or a point on the chart works through the extension's "Point camera here" action.
+
 ## Overview
 
 In Freeboard-SK, a single tap on the chart points the camera at that spot. Today this
