@@ -114,6 +114,8 @@ One `Tracker` per camera runs the state machine of SPEC §3: `idle → acquiring
 
 **Pictures** (`src/snapshots/`): `pictures` takes and tags one, `exif` writes the EXIF block, `details` builds its comment, `store` files them and enforces the limits. They live in `snapshots/` in the plugin's data directory.
 
+**What is in view** (`src/geometry/view.ts`, `src/targets/waypoints.ts`): `cameraView` inverts the aim geometry to the bearing and depression of the picture's middle and its field of view; `inView` keeps the candidates inside it, left to right. Waypoints come from the server's resources API.
+
 **Views** (`src/views/`): `geometry` computes the four directions from the mounting, `store` keeps saved views by name in `views.json` under the plugin's data directory. The session manager's `goToView` ends tracking and moves the camera to the pose.
 
 **Picture caption** (`src/caption/`): `compose` turns a session into lines of text; `captions` writes them through the driver's `caption` member without making the control loop wait, and stores what the driver needs to undo them.

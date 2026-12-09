@@ -17,6 +17,9 @@ import {
 import type { CameraConfig, Mounting, PluginSettings } from "../types.js";
 import { keyOf, nextClosest, type Followed } from "./closest.js";
 import { Tracker, type TrackerSnapshot } from "./tracker.js";
+import { cameraView, inView } from "../geometry/view.js";
+import { distance, initialBearing } from "../geometry/earth.js";
+import { listWaypoints, type WaypointSource } from "../targets/waypoints.js";
 import { builtInViews, type BuiltInView } from "../views/geometry.js";
 import { ViewStore, type ViewFile } from "../views/store.js";
 
@@ -40,6 +43,8 @@ export interface SessionManagerDeps {
   captionStore?: CaptionStore;
   /** Where saved views are kept. */
   viewStore?: ViewFile;
+  /** Where to read the waypoints from. */
+  waypoints?: WaypointSource;
   settings: PluginSettings;
   data: DataApi;
   createDriver: (camera: CameraConfig) => CameraDriver;
@@ -83,6 +88,29 @@ export class NotFoundError extends UnavailableError {}
 
 /** Default for the view buttons: degrees below horizontal. */
 const VIEW_DOWN_ANGLE = 20;
+
+/** One place or vessel in the picture. */
+export interface InViewItem {
+  kind: "ais" | "fused" | "position";
+  id: string;
+  label: string;
+  range: number;
+  /** True, radians. */
+  bearing: number;
+  /** Across the picture, 0 (left) to 1 (right). */
+  x: number;
+  speed?: number;
+  position?: { lat: number; lon: number };
+}
+
+export interface InView {
+  /** The middle of the picture: true bearing and depression, radians. */
+  centre: { bearing: number; depression: number };
+  /** Degrees. */
+  hfov: number;
+  vfov: number;
+  items: InViewItem[];
+}
 
 export interface ViewList {
   builtIn: { id: string; name: string; reachable: boolean }[];
@@ -513,6 +541,55 @@ export class SessionManager {
       limits,
       entry.config.viewDownAngle ?? VIEW_DOWN_ANGLE,
     );
+  }
+
+  /** The vessels and waypoints inside the camera's picture, left to right. */
+  async inView(id: string): Promise<InView> {
+    const entry = this.entry(id);
+    const [{ limits }, pose] = await Promise.all([
+      entry.driver.caps(),
+      entry.driver.pose(),
+    ]);
+    const now = this.now();
+    const own = this.pose.read(now);
+    if (!own.ok) throw new UnavailableError(`own ship: ${own.reason}`);
+    const height = entry.config.mounting.height ?? this.pose.airHeight();
+    if (height === undefined)
+      throw new UnavailableError("camera height unknown");
+    const view = cameraView({
+      own: own.pose,
+      mounting: entry.config.mounting,
+      pose,
+      limits,
+    });
+    const from = own.pose.position;
+    const vessels = this.targets.listCandidates(now).map((c) => ({
+      kind: c.kind,
+      id: c.id,
+      label: c.label,
+      range: c.range,
+      bearing: c.bearing,
+      ...(c.speed !== undefined && { speed: c.speed }),
+    }));
+    const waypoints = (await listWaypoints(this.deps.waypoints)).map((w) => ({
+      kind: "position" as const,
+      id: `waypoint:${w.id}`,
+      label: w.name,
+      range: distance(from, w.position),
+      bearing: initialBearing(from, w.position),
+      position: w.position,
+    }));
+    return {
+      centre: {
+        bearing: (view.bearing * Math.PI) / 180,
+        depression: (view.depression * Math.PI) / 180,
+      },
+      hfov: view.hfov,
+      vfov: view.vfov,
+      items: inView(view, [...vessels, ...waypoints], height).map(
+        ({ item, x }) => ({ ...item, x }),
+      ),
+    };
   }
 
   /** The four directions, and the views saved for this camera. */

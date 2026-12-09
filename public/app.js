@@ -372,6 +372,47 @@ async function loadTargets() {
   );
 }
 
+/** What is in the picture now, left to right; tap one to track it. */
+async function loadInView() {
+  const id = selected;
+  const found = await api(path("in-view"));
+  if (id !== selected) return;
+  const items = found.items.slice(0, 12);
+  updateList(
+    $("inview"),
+    items.length ? items : [undefined],
+    (t) => (t ? `${t.kind}:${t.id}` : "empty"),
+    (t) =>
+      t
+        ? row(
+            () =>
+              track(
+                t.kind === "position"
+                  ? positionTarget(
+                      { latitude: t.position.lat, longitude: t.position.lon },
+                      t.label,
+                    )
+                  : { kind: t.kind, id: t.id },
+              ),
+            ["strong", "span"],
+          )
+        : emptyRow("Nothing known is in the picture."),
+    (node, t) => {
+      if (!t) return;
+      node.querySelector("strong").textContent = t.label;
+      node.querySelector("span").textContent = [
+        t.kind === "position"
+          ? "waypoint"
+          : t.kind === "fused"
+            ? "radar"
+            : "AIS",
+        formatRange(t.range, rangeUnits),
+        formatBearing(t.bearing),
+      ].join(" · ");
+    },
+  );
+}
+
 const TABS = [
   "targets",
   "waypoints",
@@ -691,6 +732,10 @@ void attempt(loadCameras).then(() => {
   void poll();
   every(5000, async () => {
     if (selected) await loadTargets();
+  });
+  every(2000, async () => {
+    // Only where it is shown: each asks the camera where it points.
+    if (selected && !$("panel-targets").hidden) await loadInView();
   });
   every(1500, async () => {
     if (selected) await loadZoom();

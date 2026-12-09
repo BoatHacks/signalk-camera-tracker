@@ -70,6 +70,8 @@ sensors.cameraTracker.<id>.home
 
 `kind` is `ais` (MMSI or vessel id), `fused` (a `targets.*` id) or `position` (`"position": { "latitude": …, "longitude": … }`). `zoom` is `"auto"` or 0 to 1.
 
+Route for what is in view: `GET /cameras/<id>/in-view` (vessels, radar targets and waypoints, left to right, with `x` across the picture from 0 to 1).
+
 Routes for views: `GET /cameras/<id>/views`, `POST /cameras/<id>/views/<name>/go` (`ahead`, `starboard`, `astern`, `port` or a saved name), and, for administrators, `POST /cameras/<id>/views {name}` and `POST .../views/<name>/delete`.
 
 Routes for pictures: `POST /cameras/<id>/pictures`, `GET /pictures[?before=<id>]`, `GET /pictures/<date>/<name>`, `POST .../keep {keep}`, `POST .../delete`.

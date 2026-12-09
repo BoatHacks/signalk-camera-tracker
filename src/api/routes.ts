@@ -210,6 +210,10 @@ export function registerRoutes(
     }),
   );
   read.get(
+    "/cameras/:id/in-view",
+    forCamera(async (m, id, _req, res) => res.json(await m.inView(id))),
+  );
+  read.get(
     "/cameras/:id/views",
     forCamera(async (m, id, _req, res) => res.json(await m.views(id))),
   );

@@ -17,6 +17,7 @@
 - The zoom slider zooms as you move it, shows the current zoom while automatic, and has a scale
 - "Recalibrate PTZ" under Setup restarts a Dahua camera's pan, tilt and zoom drive
 - The target list shows each vessel's speed
+- "In view" list on the Targets tab: the vessels and waypoints inside the camera's picture, left to right
 - View buttons: Ahead, Starboard, Astern and Port, and views saved by name
 - Dahua requests no longer fail with "camera rejected the credentials" when several are made at once
 - The webapp says it is view-only, with a login link, instead of silently hiding controls

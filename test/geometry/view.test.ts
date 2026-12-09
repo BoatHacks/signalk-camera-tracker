@@ -68,7 +68,7 @@ describe("cameraView", () => {
       [500, -500, { heading: rad(350) }],
       [500, 500, { mounting: { panSign: -1, panZero: 40 } }],
       [900, -100, { mounting: { orientation: "inverted" } }],
-      [700, 200, { roll: rad(8), pitch: rad(-4), heading: rad(20) }],
+      [700, 200, { roll: rad(8), pitch: rad(-4), heading: rad(40) }],
       [300, -400, { roll: rad(-12), pitch: rad(6), mounting: { panSign: -1 } }],
     ];
     for (const [north, east, over] of cases) {

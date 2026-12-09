@@ -30,10 +30,18 @@ SPEC §5 (inputs), §6.1, §7; ARCHITECTURE §2.3 (geometry).
 
 ## Implementation Steps
 
-- [ ] Inverse geometry and tests
-- [ ] Waypoint candidates on the server side
-- [ ] Route and webapp list
-- [ ] SPEC, README, CHANGELOG
+- [x] Inverse geometry and tests
+- [x] Waypoint candidates on the server side
+- [x] Route and webapp list
+- [x] SPEC, README, CHANGELOG
+
+## Built
+
+Margins are 2° across and 3° up and down; targets are taken to sit at the waterline, and
+the picture to be 16 by 9. Angles in the reply are radians (field of view in degrees), as
+in `/targets`. The list is polled every 2 s while the Targets tab is shown. Labels over
+the video were not done. Not checked on hardware: pointing at a known mark and finding it
+listed.
 
 ## Files to Create/Modify
 

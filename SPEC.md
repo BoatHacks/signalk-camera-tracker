@@ -75,6 +75,10 @@ A picture is taken on request, or for a collision alert when the camera reaches 
 
 The Manual tab offers **Ahead**, **Starboard**, **Astern** and **Port**: each points the camera in that direction from the boat's bow, at the widest zoom and angled down (per camera "view down angle", 20°, 0 to 90). They follow from the mounting alone (pan zero and direction, upright or inverted) and need no heading. A direction inside the camera's dead zone is shown disabled. **Saved views** (up to 20 per camera, names of 1 to 40 characters) keep a pan, tilt and zoom under a name; they are stored by the plugin, not as camera presets. Choosing a view ends tracking and counts as a command of the user. Saving and deleting need an administrator login; going to a view needs write access.
 
+### 3.8 What is in view
+
+Whatever way the camera got there, the Targets tab lists the vessels, radar targets and waypoints inside its picture from left to right, each with its range, bearing and place across the picture (0 to 1); tapping one tracks it. The middle of the picture is worked out from the camera's pan, tilt and zoom, the mounting, and own heading, roll and pitch, as the inverse of the aiming calculation. A place counts as in view when it is within half the horizontal field of view (plus 2°) and half the vertical one (plus 3°, from the camera's height and the range, taking targets at the waterline); the picture is taken as 16 by 9. It cannot know about a headland or a boat in the way.
+
 ## 4. Data Model
 
 - **Camera config**: id, name, ONVIF address, credentials reference, profile token, mounting {antenna offsets x/y (m), height above waterline (m), pan-zero offset (deg), pan direction sign}, limits (read from camera or overridden), home preset token.

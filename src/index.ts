@@ -45,6 +45,12 @@ export interface App extends DataApi, ResourceProviderHost {
     handler: ActionHandler,
   ): void;
   getDataDirPath(): string;
+  resourcesApi?: {
+    listResources(
+      type: string,
+      query: Record<string, unknown>,
+    ): Promise<Record<string, unknown>>;
+  };
   setDefaultMetadata?(path: string, meta: object): Promise<void>;
   savePluginOptions?(options: object, done: (error?: unknown) => void): void;
 }
@@ -194,6 +200,12 @@ export default function plugin(app: App): Plugin {
         store: fileStore(app, "sessions"),
         captionStore: fileStore(app, "captions"),
         viewStore: fileStore(app, "views"),
+        ...(app.resourcesApi && {
+          waypoints: {
+            listResources: (query) =>
+              app.resourcesApi!.listResources("waypoints", query),
+          },
+        }),
         pictureDir: join(app.getDataDirPath(), "snapshots"),
         software: `${PLUGIN_ID} ${VERSION}`,
         saveMounting: (camera) =>
