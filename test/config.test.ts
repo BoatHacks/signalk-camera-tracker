@@ -110,6 +110,17 @@ describe("mergeSettings cameras", () => {
     });
   });
 
+  it("has the loudhailer off, and keeps the speaker volume within 1 to 100", () => {
+    const one = (extra: object) =>
+      mergeSettings({ cameras: [{ ...valid, ...extra }] }).settings.cameras[0]!;
+    expect(one({}).loudhailer).toBe(false);
+    expect(one({}).speakerVolume).toBe(30);
+    expect(one({ loudhailer: true }).loudhailer).toBe(true);
+    expect(one({ speakerVolume: 250 }).speakerVolume).toBe(100);
+    expect(one({ speakerVolume: 0 }).speakerVolume).toBe(1);
+    expect(one({ speakerVolume: "loud" }).speakerVolume).toBe(30);
+  });
+
   it("has the lookout round off, and bounds its settings", () => {
     const { settings } = mergeSettings({ cameras: [valid] });
     expect(settings.cameras[0]?.lookout).toBe(false);

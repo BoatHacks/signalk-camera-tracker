@@ -5,6 +5,7 @@ import {
 } from "../../src/tracker/session-manager.js";
 import { offsetPosition } from "../../src/geometry/earth.js";
 import type { TrackerSnapshot } from "../../src/tracker/tracker.js";
+import type { PhraseLibrary } from "../../src/audio/phrases.js";
 import { FakeDriver } from "./fake-driver.js";
 import { fakeData, leaf, NOW } from "./fake-data.js";
 
@@ -24,6 +25,22 @@ export function memoryStore(initial: unknown = undefined): SessionStore & {
   return store;
 }
 
+/** Two phrases, of 1000 and 2000 bytes of audio. */
+export const PHRASES: PhraseLibrary = {
+  list: () => [
+    { id: "first", text: "First phrase." },
+    { id: "second", text: "Second phrase." },
+  ],
+  audio: (id) =>
+    Promise.resolve(
+      id === "first"
+        ? Buffer.alloc(1000)
+        : id === "second"
+          ? Buffer.alloc(2000)
+          : undefined,
+    ),
+};
+
 export const OTHER = "urn:mrn:imo:mmsi:244060001";
 
 export function makeManager(
@@ -38,6 +55,9 @@ export function makeManager(
     mast?: Record<string, unknown>;
     settings?: Record<string, unknown>;
     sirenModel?: boolean;
+    /** Cameras that have a speaker (default yes). */
+    speakerModel?: boolean;
+    phrases?: PhraseLibrary;
     now?: () => number;
     onProblem?: (cameraId: string, message: string) => void;
   } = {},
@@ -99,11 +119,13 @@ export function makeManager(
     createDriver: (c) => {
       const d = new FakeDriver();
       d.sirenModel = over.sirenModel ?? true;
+      d.speakerModel = over.speakerModel ?? true;
       drivers.set(c.id, d);
       return d;
     },
     publish: (s) => published.push(s),
     now: over.now ?? (() => NOW),
+    phrases: over.phrases ?? PHRASES,
     autoRun: false,
     ...(over.store && { store: over.store }),
     ...(over.captionStore && { captionStore: over.captionStore }),

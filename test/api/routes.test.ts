@@ -257,3 +257,36 @@ describe("lookout routes", () => {
     ).toBe(409);
   });
 });
+
+describe("loudhailer routes", () => {
+  it("list for everyone, and play and stop for read-write users", () => {
+    const { access } = setup();
+    expect(access.get("GET /cameras/:id/loudhailer")).toBe("readonly");
+    expect(access.get("POST /cameras/:id/speak")).toBe("readwrite");
+    expect(access.get("POST /cameras/:id/speak/stop")).toBe("readwrite");
+  });
+
+  it("list the phrases, and answer 400, 404 and 409 where they should", async () => {
+    const { call } = setup();
+    const list = await call("GET /cameras/:id/loudhailer", "mast");
+    expect(list.status).toBe(200);
+    expect(
+      (list.body as { phrases: unknown[] }).phrases.length,
+    ).toBeGreaterThan(0);
+    expect(
+      (await call("POST /cameras/:id/speak", "mast", { phrase: 3 })).status,
+    ).toBe(400);
+    expect(
+      (await call("POST /cameras/:id/speak", "mast", { phrase: "nope" }))
+        .status,
+    ).toBe(404);
+    // The camera in the test setup has not been allowed to speak.
+    expect(
+      (await call("POST /cameras/:id/speak", "mast", { phrase: "first" }))
+        .status,
+    ).toBe(409);
+    expect(
+      (await call("POST /cameras/:id/speak/stop", "mast", {})).status,
+    ).toBe(200);
+  });
+});

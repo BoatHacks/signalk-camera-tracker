@@ -69,6 +69,7 @@ function reply(path: string, body: unknown): unknown {
       saved: [{ name: "Anchor <b>roller</b>" }],
     };
   }
+  if (path === "/cameras/mast/loudhailer") return loudhailer;
   if (path === "/cameras/mast/in-view") {
     return {
       centre: { bearing: 1.57, depression: 0.1 },
@@ -101,6 +102,15 @@ function reply(path: string, body: unknown): unknown {
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T;
+const loudhailer: { enabled: boolean; speaking?: string; phrases: unknown[] } =
+  {
+    enabled: true,
+    phrases: [
+      { id: "first", text: "First <b>phrase</b>." },
+      { id: "second", text: "Second phrase." },
+    ],
+  };
+
 const sent = (action: string) =>
   posts.filter((p) => p.path === `/cameras/mast/${action}`).map((p) => p.body);
 
@@ -284,6 +294,36 @@ describe("webapp", () => {
       timeout: 3000,
     });
     expect(box.checked).toBe(false);
+  });
+
+  it("shows a button for each phrase, and plays the one tapped", async () => {
+    el("tab-manual").click();
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll("#phrases button")).toHaveLength(2),
+    );
+    expect(el("loudhailer").hidden).toBe(false);
+    const first = document.querySelector<HTMLElement>("#phrases button")!;
+    expect(first.textContent).toContain("First <b>phrase</b>.");
+    expect(first.querySelector("b")).toBeNull();
+    first.click();
+    await vi.waitFor(() =>
+      expect(sent("speak")).toEqual([{ phrase: "first" }]),
+    );
+  });
+
+  it("offers to stop while a phrase is playing, and hides where it is off", async () => {
+    loudhailer.speaking = "first";
+    await vi.waitFor(() => expect(el("speakstop").hidden).toBe(false), {
+      timeout: 3000,
+    });
+    el("speakstop").click();
+    await vi.waitFor(() => expect(sent("speak/stop")).toEqual([{}]));
+    delete loudhailer.speaking;
+    loudhailer.enabled = false;
+    await vi.waitFor(() => expect(el("loudhailer").hidden).toBe(true), {
+      timeout: 3000,
+    });
+    loudhailer.enabled = true;
   });
 
   it("shows one group of controls at a time", () => {

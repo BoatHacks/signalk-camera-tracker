@@ -59,6 +59,26 @@ export class FakeDriver implements CameraDriver {
     this.memos.push(memo);
     return Promise.resolve(memo);
   }
+  speakerModel = false;
+  hasSpeaker() {
+    return Promise.resolve(this.speakerModel);
+  }
+  /** What was played: bytes of audio and the camera volume asked for. */
+  spoken: { bytes: number; volume: number }[] = [];
+  /** While set, playing goes on until this resolves (or the signal aborts). */
+  speakGate: Promise<void> | undefined;
+  async speak(
+    audio: Buffer,
+    options: { volume: number; signal?: AbortSignal },
+  ) {
+    this.spoken.push({ bytes: audio.length, volume: options.volume });
+    this.commands.push(`speak:${audio.length}`);
+    if (!this.speakGate) return;
+    await new Promise<void>((resolve) => {
+      options.signal?.addEventListener("abort", () => resolve());
+      void this.speakGate!.then(resolve);
+    });
+  }
   sirenModel = false;
   hasSiren() {
     return Promise.resolve(this.sirenModel);
