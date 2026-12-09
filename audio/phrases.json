@@ -6,7 +6,16 @@
   { "id": "too-close", "text": "WARNING. You are too close. Keep clear." },
   { "id": "keep-distance", "text": "WARNING. Keep your distance." },
   { "id": "keep-clear", "text": "WARNING. Keep clear of this vessel." },
-  { "id": "leave-area", "text": "WARNING. You are being recorded. Leave the area." },
-  { "id": "running-into-danger", "text": "WARNING. You are running into danger. Risk of collision." },
-  { "id": "dangerous-to-anchor", "text": "WARNING. It is dangerous to anchor in your present position." }
+  {
+    "id": "leave-area",
+    "text": "WARNING. You are being recorded. Leave the area."
+  },
+  {
+    "id": "running-into-danger",
+    "text": "WARNING. You are running into danger. Risk of collision."
+  },
+  {
+    "id": "dangerous-to-anchor",
+    "text": "WARNING. It is dangerous to anchor in your present position."
+  }
 ]
