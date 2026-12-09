@@ -138,7 +138,7 @@ describe("rendering", () => {
   });
 
   it("joins the fragments with a short silence", async () => {
-    const audio = await renderSpeech(["a", "b"], library(["a", "b"]));
+    const audio = (await renderSpeech(["a", "b"], library(["a", "b"])))!;
     expect(audio.length).toBe(100 + 320 + 100);
     expect(audio[0]).toBe(1);
     expect(audio[100]).toBe(0xd5);

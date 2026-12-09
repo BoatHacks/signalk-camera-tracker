@@ -46,6 +46,10 @@ Per camera, off by default (**Loudhailer** in Plugin Config): buttons in the web
 
 The phrases are in `audio/`, made with `scripts/generate-audio.sh` (espeak-ng and ffmpeg); to change the wording or the voice, edit `audio/phrases.json` and run it.
 
+## Spoken warnings
+
+Per camera, off by default (**Say collision alerts aloud**; needs **Track collision alerts** and a speaker): once for each alert and level the camera says a sentence such as "collision alarm, vessel, starboard beam, five hundred metres", at the **Camera speaker volume**. Acknowledging the alert in the collision-alert plugin stops it; where the siren is on it sounds instead. **No spoken warnings from this hour** and **until** set quiet hours (local time); this silences all spoken warnings, including alarms, so rely on the siren and the notifications then. The fragments are in `audio/fragments/`, made like the loudhailer phrases.
+
 ## Pictures
 
 **Take picture** saves what the camera sees on the Signal K server; **Save pictures of a collision alert** (per camera, off) takes one when the camera reaches the vessel and one 30 s later. The **Pictures** tab shows them, with keep, download and delete.

@@ -69,6 +69,8 @@ export interface CameraConfig {
   viewDownAngle?: number;
   /** The loudhailer: recorded phrases through the camera's speaker. */
   loudhailer?: boolean;
+  /** Say collision alerts aloud through the speaker. */
+  spokenWarnings?: boolean;
   /** Camera volume for the loudhailer, 1 to 100. */
   speakerVolume?: number;
   /** Write what the camera is looking at onto its picture. */
@@ -101,6 +103,10 @@ export interface PluginSettings {
   lookoutDwellSeconds: number;
   /** Vessels per round at most. */
   lookoutMaxVessels: number;
+  /** No spoken warnings from this hour (local time, 0 to 23)... */
+  speechQuietFromHour: number;
+  /** ...until this one; equal hours mean no quiet hours. */
+  speechQuietToHour: number;
   resumeTracking: boolean;
   /** Lowest collision-alert level that cameras respond to. */
   alertLevel: "alert" | "warn" | "alarm";

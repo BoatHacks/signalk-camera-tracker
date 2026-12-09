@@ -42,8 +42,16 @@ SPEC §3.4, §9; ARCHITECTURE §2.4;
 
 - [ ] Audibility trial from the intended position
 - [x] Talk-stream sender with tests (`src/audio/talk.ts`, not yet tried on a camera)
-- [ ] Fragments and composer
-- [ ] Triggers, config, README, CHANGELOG
+- [x] Fragments and composer
+- [x] Triggers, config, README, CHANGELOG
+
+## Built
+
+Voice: espeak-ng for now, like the loudhailer; Piper later. Sentences are level, kind,
+sector and distance; fragments are trimmed of silence and joined with 40 ms gaps. The
+triggers are collision alerts only (man overboard is not built). Quiet hours silence
+every spoken warning, alarms included. Not checked on hardware: how a composed
+sentence sounds on the camera.
 
 ## Files to Create/Modify
 

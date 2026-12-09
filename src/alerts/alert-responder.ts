@@ -26,6 +26,14 @@ export interface ResponderHost {
   follow(cameraId: string, ref: TargetRef): Promise<void>;
   /** End the automatic session: back to `previous`, or else home. */
   release(cameraId: string, previous?: UserTarget): Promise<void>;
+  /** Say an alert aloud, where the camera is set to. */
+  announce?(
+    cameraId: string,
+    alert: CollisionAlert,
+    now: number,
+  ): Promise<void>;
+  /** Stop saying a warning. */
+  hush?(cameraId: string): void;
 }
 
 export interface ResponderDeps {
@@ -51,6 +59,8 @@ interface State {
   /** Alerts the siren has sounded for. */
   sounded: Map<string, { rank: number; seenAt: number }>;
   soundedAt?: number;
+  /** Alerts spoken for, as for the siren. */
+  spoken: Map<string, { rank: number; seenAt: number }>;
 }
 
 const urgency = (a: CollisionAlert, b: CollisionAlert) => {
@@ -75,6 +85,7 @@ export class AlertResponder {
         }),
         dismissed: new Map(),
         sounded: new Map(),
+        spoken: new Map(),
       });
     }
   }
@@ -126,9 +137,11 @@ export class AlertResponder {
       const alert = raised.get(key);
       if (!alert || ALERT_RANK[alert.level] > rank) state.dismissed.delete(key);
     }
-    for (const [key, entry] of state.sounded) {
-      if (raised.has(key)) entry.seenAt = now;
-      else if (now - entry.seenAt >= RETURN_MS) state.sounded.delete(key);
+    for (const memory of [state.sounded, state.spoken]) {
+      for (const [key, entry] of memory) {
+        if (raised.has(key)) entry.seenAt = now;
+        else if (now - entry.seenAt >= RETURN_MS) memory.delete(key);
+      }
     }
 
     const open = alerts
@@ -154,7 +167,8 @@ export class AlertResponder {
           : this.deps.host.userTarget(id),
       };
       if (follow) await this.deps.host.follow(id, best.target);
-      await this.sirenFor(state, best, now);
+      const sirened = await this.sirenFor(state, best, now);
+      await this.speechFor(state, best, now, sirened);
       return;
     }
 
@@ -169,21 +183,47 @@ export class AlertResponder {
     }
   }
 
+  /** Returns whether the siren was sounded now. */
   private async sirenFor(
     state: State,
     alert: CollisionAlert,
     now: number,
-  ): Promise<void> {
-    if (!state.config.siren) return;
-    if (alert.quiet) return state.siren.silence();
+  ): Promise<boolean> {
+    if (!state.config.siren) return false;
+    if (alert.quiet) {
+      await state.siren.silence();
+      return false;
+    }
     const rank = ALERT_RANK[alert.level];
     const before = state.sounded.get(alert.key);
-    if (before && rank <= before.rank) return;
+    if (before && rank <= before.rank) return false;
     if (state.soundedAt !== undefined && now - state.soundedAt < SIREN_GAP_MS) {
-      return;
+      return false;
     }
     state.sounded.set(alert.key, { rank, seenAt: now });
     state.soundedAt = now;
     await state.siren.sound(this.deps.settings.sirenSeconds);
+    return true;
+  }
+
+  /** One announcement for each alert and level; the siren, when it sounds, wins. */
+  private async speechFor(
+    state: State,
+    alert: CollisionAlert,
+    now: number,
+    sirened: boolean,
+  ): Promise<void> {
+    if (!state.config.spokenWarnings) return;
+    const { id } = state.config;
+    if (alert.quiet) {
+      this.deps.host.hush?.(id);
+      return;
+    }
+    const rank = ALERT_RANK[alert.level];
+    const before = state.spoken.get(alert.key);
+    if (before && rank <= before.rank) return;
+    state.spoken.set(alert.key, { rank, seenAt: now });
+    if (sirened) return;
+    await this.deps.host.announce?.(id, alert, now);
   }
 }

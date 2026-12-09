@@ -17,6 +17,7 @@
 - The zoom slider zooms as you move it, shows the current zoom while automatic, and has a scale
 - "Recalibrate PTZ" under Setup restarts a Dahua camera's pan, tilt and zoom drive
 - The target list shows each vessel's speed
+- Spoken warnings: collision alerts said aloud through the camera's speaker, with quiet hours (off by default)
 - Loudhailer: ten recorded phrases through the camera's speaker (Dahua), off by default
 - Lookout round: the camera visits the vessels nearby in turn (per camera, off), with a "Next vessel" button
 - "In view" list on the Targets tab: the vessels and waypoints inside the camera's picture, left to right

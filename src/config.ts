@@ -23,6 +23,8 @@ export const SCHEMA_DEFAULTS: PluginSettings = {
   headingStaleSeconds: 5,
   attitudeStaleSeconds: 3,
   targetListRangeMetres: 20_000,
+  speechQuietFromHour: 0,
+  speechQuietToHour: 0,
   lookoutRangeMetres: 5556,
   lookoutDwellSeconds: 10,
   lookoutMaxVessels: 8,
@@ -97,6 +99,16 @@ const RANGES: Record<NumericKey, { min: number; max: number; title: string }> =
       min: 500,
       max: 200_000,
       title: "List targets within this range (m)",
+    },
+    speechQuietFromHour: {
+      min: 0,
+      max: 23,
+      title: "No spoken warnings from this hour (0 to 23, local time)",
+    },
+    speechQuietToHour: {
+      min: 0,
+      max: 23,
+      title: "...until this hour (same hour as above means no quiet hours)",
     },
     lookoutRangeMetres: {
       min: 500,
@@ -268,6 +280,7 @@ function parseCamera(
     followClosest: raw.followClosest === true && raw.lookout !== true,
     lookout: raw.lookout === true,
     loudhailer: raw.loudhailer === true,
+    spokenWarnings: raw.spokenWarnings === true,
     speakerVolume: finite(raw.speakerVolume)
       ? Math.min(100, Math.max(1, Math.round(raw.speakerVolume)))
       : 30,
@@ -468,6 +481,13 @@ export function buildSchema() {
                 "Loudhailer: recorded phrases through the camera's speaker",
               description:
                 'Buttons in the webapp play warnings such as "Keep clear". Dahua cameras with a speaker only. Off by default.',
+              default: false,
+            },
+            spokenWarnings: {
+              type: "boolean" as const,
+              title: "Say collision alerts aloud through the camera's speaker",
+              description:
+                'A sentence such as "collision alarm, vessel, starboard beam, five hundred metres", once for each alert and level; stops when the alert is acknowledged. Needs tracking of collision alerts and a speaker; the siren, when on, takes its place. Off by default.',
               default: false,
             },
             speakerVolume: {

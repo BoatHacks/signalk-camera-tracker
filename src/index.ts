@@ -1,4 +1,5 @@
 import { fileLibrary } from "./audio/phrases.js";
+import { fileFragments } from "./audio/speech.js";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "@signalk/server-api";
@@ -202,6 +203,7 @@ export default function plugin(app: App): Plugin {
         captionStore: fileStore(app, "captions"),
         viewStore: fileStore(app, "views"),
         phrases: fileLibrary(),
+        fragments: fileFragments(),
         ...(app.resourcesApi && {
           waypoints: {
             listResources: (query) =>

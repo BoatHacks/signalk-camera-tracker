@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FragmentLibrary } from "../../src/audio/speech.js";
 import { NOW } from "../helpers/fake-data.js";
-import { makeManager, OTHER, SHIP } from "../helpers/fake-manager.js";
+import { makeManager, OTHER } from "../helpers/fake-manager.js";
 
 function setup(over: Parameters<typeof makeManager>[0] = {}) {
   let now = NOW;
@@ -59,7 +59,7 @@ describe("spoken warnings", () => {
   });
 
   it("speak again when the alert gets more serious, not less", async () => {
-    const t = setup();
+    const t = setup({ settings: { alertLevel: "alert" } });
     t.place(OTHER, 500);
     t.raise(OTHER, "warn");
     await t.step();

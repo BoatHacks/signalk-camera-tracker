@@ -17,6 +17,13 @@ import type { CameraConfig, Mounting, PluginSettings } from "../types.js";
 import { keyOf, nextClosest, type Followed } from "./closest.js";
 import { selectRound } from "./lookout.js";
 import type { Phrase, PhraseLibrary } from "../audio/phrases.js";
+import {
+  composeSpeech,
+  inQuietHours,
+  renderSpeech,
+  type FragmentLibrary,
+} from "../audio/speech.js";
+import type { CollisionAlert } from "../alerts/alert-source.js";
 import { ALERT_RANK, readAlerts } from "../alerts/alert-source.js";
 import { wrapPi, deg } from "../geometry/angles.js";
 import { Tracker, type TrackerSnapshot } from "./tracker.js";
@@ -54,6 +61,8 @@ export interface SessionManagerDeps {
   waypoints?: WaypointSource;
   /** The recorded phrases of the loudhailer. */
   phrases?: PhraseLibrary;
+  /** The fragments of the spoken warnings. */
+  fragments?: FragmentLibrary;
   settings: PluginSettings;
   data: DataApi;
   createDriver: (camera: CameraConfig) => CameraDriver;
@@ -240,6 +249,8 @@ export class SessionManager {
         userTarget: (id) => this.remembered.get(id),
         follow: (id, ref) => this.follow(id, ref, "alert"),
         release: (id, previous) => this.release(id, previous),
+        announce: (id, alert, now) => this.announce(id, alert, now),
+        hush: (id) => this.hush(id),
       },
       ...(deps.onProblem && { onProblem: deps.onProblem }),
     });
@@ -439,9 +450,86 @@ export class SessionManager {
 
   private readonly speaking = new Map<
     string,
-    { phrase: string; abort: AbortController }
+    { phrase: string; abort: AbortController; warning: boolean }
   >();
+  /** Playing now, to wait for when a warning cuts in. */
+  private readonly speaks = new Map<string, Promise<void>>();
   private readonly spokeAt = new Map<string, number>();
+
+  private beginSpeech(
+    id: string,
+    audio: Buffer,
+    label: string,
+    warning: boolean,
+  ): void {
+    const { config, driver } = this.entry(id);
+    const abort = new AbortController();
+    this.speaking.set(id, { phrase: label, abort, warning });
+    const run = driver.speak!(audio, {
+      volume: config.speakerVolume ?? 30,
+      signal: abort.signal,
+    })
+      .catch((e: unknown) => {
+        this.deps.onProblem?.(
+          id,
+          `loudhailer: ${e instanceof Error ? e.message : String(e)}`,
+        );
+      })
+      .finally(() => {
+        if (this.speaking.get(id)?.abort === abort) this.speaking.delete(id);
+        if (this.speaks.get(id) === run) this.speaks.delete(id);
+        this.spokeAt.set(id, this.now());
+      });
+    this.speaks.set(id, run);
+  }
+
+  /** Say a collision alert aloud, cutting in on a phrase if need be. */
+  private async announce(
+    id: string,
+    alert: CollisionAlert,
+    now: number,
+  ): Promise<void> {
+    const { config, driver } = this.entry(id);
+    if (!config.spokenWarnings || !driver.speak) return;
+    const { settings } = this.deps;
+    if (
+      inQuietHours(
+        new Date(now).getHours(),
+        settings.speechQuietFromHour,
+        settings.speechQuietToHour,
+      )
+    ) {
+      return;
+    }
+    if (!(await driver.hasSpeaker?.()) || !this.deps.fragments) return;
+    const found = this.targets
+      .listCandidates(now)
+      .find((c) => c.id === alert.target.id);
+    const own = this.pose.read(now);
+    const ids = composeSpeech({
+      level: alert.level,
+      kind: alert.target.kind,
+      ...(found && {
+        rangeMetres: found.range,
+        ...(own.ok && {
+          relativeBearing: wrapPi(found.bearing - own.pose.heading),
+        }),
+      }),
+    });
+    const audio = await renderSpeech(ids, this.deps.fragments);
+    if (!audio) {
+      this.deps.onProblem?.(id, "spoken warnings: audio fragments are missing");
+      return;
+    }
+    this.speaking.get(id)?.abort.abort();
+    await this.speaks.get(id);
+    this.beginSpeech(id, audio, "warning", true);
+  }
+
+  private hush(id: string): void {
+    const playing = this.speaking.get(id);
+    if (playing?.warning) playing.abort.abort();
+  }
 
   /** What the loudhailer of a camera offers, and what it is playing. */
   async loudhailer(id: string): Promise<{
@@ -477,23 +565,7 @@ export class SessionManager {
     if (last !== undefined && this.now() - last < SPEAK_GAP_MS) {
       throw new UnavailableError("wait a moment before the next phrase");
     }
-    const abort = new AbortController();
-    this.speaking.set(id, { phrase: phraseId, abort });
-    void driver
-      .speak(audio, {
-        volume: config.speakerVolume ?? 30,
-        signal: abort.signal,
-      })
-      .catch((e: unknown) => {
-        this.deps.onProblem?.(
-          id,
-          `loudhailer: ${e instanceof Error ? e.message : String(e)}`,
-        );
-      })
-      .finally(() => {
-        this.speaking.delete(id);
-        this.spokeAt.set(id, this.now());
-      });
+    this.beginSpeech(id, audio, phraseId, false);
   }
 
   stopSpeaking(id: string): Promise<void> {

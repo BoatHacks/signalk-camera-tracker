@@ -41,8 +41,8 @@ has to exist first. Anchor watch ([M22](m22-anchor-watch.md)) and tap the chart 
 | M20 | ✅ [Event snapshots](m20-event-snapshots.md)        |       |
 | M21 | [Passage album](m21-passage-album.md)               | M20   |
 | M23 | [Neighbour check](m23-neighbour-check.md)           | M20   |
-| M24 | [Spoken warnings](m24-spoken-warnings.md)           |       |
-| M25 | [Loudhailer](m25-loudhailer.md)                     | M24   |
+| M24 | ✅ [Spoken warnings](m24-spoken-warnings.md)        |       |
+| M25 | ✅ [Loudhailer](m25-loudhailer.md)                  | M24   |
 
 ## Open questions that gate milestones (SPEC §13)
 

@@ -1,0 +1,186 @@
+[
+  {
+    "id": "attention",
+    "text": "Attention"
+  },
+  {
+    "id": "collision-warning",
+    "text": "Collision warning"
+  },
+  {
+    "id": "collision-alarm",
+    "text": "Collision alarm"
+  },
+  {
+    "id": "vessel",
+    "text": "vessel"
+  },
+  {
+    "id": "target",
+    "text": "target"
+  },
+  {
+    "id": "ahead",
+    "text": "ahead"
+  },
+  {
+    "id": "starboard-bow",
+    "text": "starboard bow"
+  },
+  {
+    "id": "starboard-beam",
+    "text": "starboard beam"
+  },
+  {
+    "id": "starboard-quarter",
+    "text": "starboard quarter"
+  },
+  {
+    "id": "astern",
+    "text": "astern"
+  },
+  {
+    "id": "port-quarter",
+    "text": "port quarter"
+  },
+  {
+    "id": "port-beam",
+    "text": "port beam"
+  },
+  {
+    "id": "port-bow",
+    "text": "port bow"
+  },
+  {
+    "id": "zero",
+    "text": "zero"
+  },
+  {
+    "id": "one",
+    "text": "one"
+  },
+  {
+    "id": "two",
+    "text": "two"
+  },
+  {
+    "id": "three",
+    "text": "three"
+  },
+  {
+    "id": "four",
+    "text": "four"
+  },
+  {
+    "id": "five",
+    "text": "five"
+  },
+  {
+    "id": "six",
+    "text": "six"
+  },
+  {
+    "id": "seven",
+    "text": "seven"
+  },
+  {
+    "id": "eight",
+    "text": "eight"
+  },
+  {
+    "id": "nine",
+    "text": "nine"
+  },
+  {
+    "id": "ten",
+    "text": "ten"
+  },
+  {
+    "id": "eleven",
+    "text": "eleven"
+  },
+  {
+    "id": "twelve",
+    "text": "twelve"
+  },
+  {
+    "id": "thirteen",
+    "text": "thirteen"
+  },
+  {
+    "id": "fourteen",
+    "text": "fourteen"
+  },
+  {
+    "id": "fifteen",
+    "text": "fifteen"
+  },
+  {
+    "id": "sixteen",
+    "text": "sixteen"
+  },
+  {
+    "id": "seventeen",
+    "text": "seventeen"
+  },
+  {
+    "id": "eighteen",
+    "text": "eighteen"
+  },
+  {
+    "id": "nineteen",
+    "text": "nineteen"
+  },
+  {
+    "id": "twenty",
+    "text": "twenty"
+  },
+  {
+    "id": "thirty",
+    "text": "thirty"
+  },
+  {
+    "id": "forty",
+    "text": "forty"
+  },
+  {
+    "id": "fifty",
+    "text": "fifty"
+  },
+  {
+    "id": "sixty",
+    "text": "sixty"
+  },
+  {
+    "id": "seventy",
+    "text": "seventy"
+  },
+  {
+    "id": "eighty",
+    "text": "eighty"
+  },
+  {
+    "id": "ninety",
+    "text": "ninety"
+  },
+  {
+    "id": "hundred",
+    "text": "hundred"
+  },
+  {
+    "id": "point",
+    "text": "point"
+  },
+  {
+    "id": "metres",
+    "text": "metres"
+  },
+  {
+    "id": "nautical-miles",
+    "text": "nautical miles"
+  },
+  {
+    "id": "nautical-mile",
+    "text": "nautical mile"
+  }
+]

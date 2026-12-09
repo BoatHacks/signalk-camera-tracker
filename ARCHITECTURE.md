@@ -116,6 +116,8 @@ One `Tracker` per camera runs the state machine of SPEC §3: `idle → acquiring
 
 **Loudhailer** (`src/audio/`): `talk.ts` plays G.711 A-law over the Dahua talk stream (RTSP over TCP with digest authentication, DHAV frames in `dhav.ts`, A-law in `alaw.ts`), a few frames ahead of real time; `phrases.ts` reads the shipped audio in `audio/`. The Dahua driver sets the speaker volume and calls it; the session manager keeps one phrase per camera playing.
 
+**Spoken warnings** (`src/audio/speech.ts`): `composeSpeech` turns an alert and the target's bearing and range into fragment ids, `renderSpeech` joins their audio. The alert responder asks the session manager to announce once for each alert and level, unless the siren sounded; the manager plays it through the same speaker path as the loudhailer.
+
 **Lookout round** (`src/tracker/lookout.ts`, and the session manager): `selectRound` is a pure function (range, reachability, alert order, at most N); the session manager keeps a round per camera, advances it on dwell, loss or timeout, and treats it like follow-closest for user commands and collision alerts.
 
 **What is in view** (`src/geometry/view.ts`, `src/targets/waypoints.ts`): `cameraView` inverts the aim geometry to the bearing and depression of the picture's middle and its field of view; `inView` keeps the candidates inside it, left to right. Waypoints come from the server's resources API.
