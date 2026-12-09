@@ -168,7 +168,19 @@ by the camera but never audible; the missing DHAV wrapper is the likely, unteste
 The web interface's talk button uses the same framing. Browsers only give microphone access
 on `https://` pages, so over plain HTTP it will probably do nothing (untested).
 
-How loud this is from the masthead is unknown.
+Tried with the plugin's sender on the home LAN, 2026-12-09, a 440 Hz tone, listening
+from a few metres:
+
+- `AudioOutputVolume` 10, -20 dB or -6 dB: nothing, then very faint.
+- Frames paced exactly in real time: the tone was interrupted. Sending four frames
+  (320 ms) ahead of real time fixed it.
+- Volume 30, -12 dB or -6 dB: clear but very quiet. Volume 50, -6 dB: good for a test.
+- On the mast it will have to be louder than volume 50 at -6 dB; how much is still
+  unknown.
+
+The level inside the audio is limited (full scale is only 6 dB above -6 dB), so
+loudness has to come from `AudioOutputVolume`, which the camera also uses for its own
+warning sounds.
 
 ## Not useful or not available
 

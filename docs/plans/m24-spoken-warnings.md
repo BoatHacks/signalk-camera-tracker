@@ -25,6 +25,9 @@ SPEC §3.4, §9; ARCHITECTURE §2.4;
 
 ## Open questions
 
+- Trial on 2026-12-09: volume 50 at -6 dB was a good test level indoors, and the mast
+  will need more. The plugin must set the camera's speaker volume itself, within a cap.
+
 - How loud and intelligible is it from the masthead, with wind and engine noise? Try
   this before building the rest.
 - Does the camera speaker face a useful direction once mounted?

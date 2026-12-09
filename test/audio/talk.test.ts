@@ -81,6 +81,21 @@ describe("talk stream", () => {
     expect(Date.now() - started).toBeGreaterThanOrEqual(80);
   });
 
+  it("sends a few frames ahead of real time and lets them play out", async () => {
+    camera = await startFakeRtsp();
+    const started = Date.now();
+    await playTalk({
+      ...base(camera.port),
+      paceMs: 40,
+      leadFrames: 3,
+      audio: audio(640 * 5),
+    });
+    // 5 frames of 40 ms, three of them sent at once: the last goes out after 80 ms
+    // and the lead is waited out after it.
+    expect(Date.now() - started).toBeGreaterThanOrEqual(190);
+    expect(camera.frames).toHaveLength(5);
+  });
+
   it("stops when asked and still says goodbye", async () => {
     camera = await startFakeRtsp();
     const stop = new AbortController();

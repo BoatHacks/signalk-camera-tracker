@@ -22,6 +22,8 @@ export interface TalkOptions {
   audio: Buffer;
   /** Time between frames; 80 ms is real time. */
   paceMs?: number;
+  /** Frames sent ahead of real time, so the camera has audio in hand. */
+  leadFrames?: number;
   /** For each step of the exchange. */
   timeoutMs?: number;
   signal?: AbortSignal;
@@ -195,6 +197,7 @@ function pause(ms: number, signal?: AbortSignal): Promise<void> {
 export async function playTalk(options: TalkOptions): Promise<void> {
   if (options.audio.length === 0) return;
   const paceMs = options.paceMs ?? 80;
+  const lead = options.leadFrames ?? 4;
   const now = options.now ?? (() => new Date());
   const port = options.port ?? 554;
   const base = `rtsp://${options.host}:${port}/cam/realmonitor?channel=1&subtype=5&proto=Private3`;
@@ -229,8 +232,13 @@ export async function playTalk(options: TalkOptions): Promise<void> {
           dhavFrame({ sequence: i, time: now(), payload }),
         ),
       );
-      await pause(started + (i + 1) * paceMs - Date.now(), options.signal);
+      await pause(
+        started + (i + 1 - lead) * paceMs - Date.now(),
+        options.signal,
+      );
     }
+    // What was sent ahead is still to be played.
+    await pause(lead * paceMs, options.signal);
     await rtsp.request("TEARDOWN", base, sessionHeader).catch(() => undefined);
   } finally {
     rtsp.close();
