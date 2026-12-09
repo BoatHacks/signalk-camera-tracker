@@ -218,3 +218,14 @@ describe("view routes", () => {
     ).toBe(404);
   });
 });
+
+describe("in-view route", () => {
+  it("lets read-only users see what the camera looks at", async () => {
+    const { call, access, drivers } = setup();
+    expect(access.get("GET /cameras/:id/in-view")).toBe("readonly");
+    drivers.get("mast")!.current = { pan: 90, tilt: 0, zoom: 1, moving: false };
+    const out = await call("GET /cameras/:id/in-view", "mast");
+    expect(out.status).toBe(200);
+    expect((out.body as { items: unknown[] }).items).toHaveLength(1);
+  });
+});

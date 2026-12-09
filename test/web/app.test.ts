@@ -69,6 +69,32 @@ function reply(path: string, body: unknown): unknown {
       saved: [{ name: "Anchor <b>roller</b>" }],
     };
   }
+  if (path === "/cameras/mast/in-view") {
+    return {
+      centre: { bearing: 1.57, depression: 0.1 },
+      hfov: 60,
+      vfov: 34,
+      items: [
+        {
+          kind: "position",
+          id: "waypoint:a",
+          label: "Buoy <i>1</i>",
+          range: 800,
+          bearing: 1.4,
+          x: 0.3,
+          position: { lat: 40.6, lon: 0.6 },
+        },
+        {
+          kind: "ais",
+          id: "urn:mrn:imo:mmsi:244060000",
+          label: "Sea Wolf",
+          range: 1000,
+          bearing: 1.57,
+          x: 0.5,
+        },
+      ],
+    };
+  }
   if (path.endsWith("track")) return { ...session, state: "acquiring" };
   return session;
 }
@@ -206,6 +232,34 @@ describe("webapp", () => {
         position: { latitude: 40.6, longitude: 0.6 },
         name: "Buoy",
       },
+      zoom: "auto",
+    });
+  });
+
+  it("lists what is in view, from left to right, and tracks the one tapped", async () => {
+    await vi.waitFor(() =>
+      expect(el("inview").querySelectorAll("button")).toHaveLength(2),
+    );
+    const [buoy, ship] = Array.from(
+      el("inview").querySelectorAll<HTMLButtonElement>("button"),
+    );
+    expect(buoy!.textContent).toContain("Buoy <i>1</i>");
+    expect(el("inview").querySelector("i")).toBeNull();
+    const before = sent("track").length;
+    buoy!.click();
+    await vi.waitFor(() => expect(sent("track")).toHaveLength(before + 1));
+    expect(sent("track").at(-1)).toEqual({
+      target: {
+        kind: "position",
+        position: { latitude: 40.6, longitude: 0.6 },
+        name: "Buoy <i>1</i>",
+      },
+      zoom: "auto",
+    });
+    ship!.click();
+    await vi.waitFor(() => expect(sent("track")).toHaveLength(before + 2));
+    expect(sent("track").at(-1)).toEqual({
+      target: { kind: "ais", id: "urn:mrn:imo:mmsi:244060000" },
       zoom: "auto",
     });
   });
