@@ -92,6 +92,16 @@ export interface CameraDriver {
   hasSiren?(): Promise<boolean>;
   /** Start or stop the siren; it may sound until it is stopped. */
   siren?(on: boolean): Promise<void>;
+  /** Whether this camera is a model known to have a speaker. */
+  hasSpeaker?(): Promise<boolean>;
+  /**
+   * Play G.711 A-law audio (8000 samples a second) through the speaker at a
+   * camera volume of 1 to 100; resolves when it has been played or stopped.
+   */
+  speak?(
+    audio: Buffer,
+    options: { volume: number; signal?: AbortSignal },
+  ): Promise<void>;
   /**
    * Restart the pan, tilt and zoom drive so it finds its positions again.
    * Resolves when the camera has finished, which can take a minute.

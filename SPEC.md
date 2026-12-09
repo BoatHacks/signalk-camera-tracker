@@ -83,6 +83,10 @@ The Manual tab offers **Ahead**, **Starboard**, **Astern** and **Port**: each po
 
 Whatever way the camera got there, the Targets tab lists the vessels, radar targets and waypoints inside its picture from left to right, each with its range, bearing and place across the picture (0 to 1); tapping one tracks it. The middle of the picture is worked out from the camera's pan, tilt and zoom, the mounting, and own heading, roll and pitch, as the inverse of the aiming calculation. A place counts as in view when it is within half the horizontal field of view (plus 2°) and half the vertical one (plus 3°, from the camera's height and the range, taking targets at the waterline); the picture is taken as 16 by 9. It cannot know about a headland or a boat in the way.
 
+### 3.9 Loudhailer
+
+A per-camera switch (Plugin Config, off by default) puts buttons for ten recorded English phrases in the webapp's Manual tab, for cameras with a speaker (Dahua, known models). The phrases are worded after the IMO Standard Marine Communication Phrases, for example "WARNING. Keep clear of this vessel." They are rendered with a speech synthesiser at build time and shipped as audio; nothing is synthesised at run time. A phrase is sent over the camera's talk stream at the volume set for the camera (1 to 100, default 30), which the plugin sets on the camera first. One phrase plays at a time per camera, with a pause of a second after it; **Stop** ends it. Needs read-write access.
+
 ## 4. Data Model
 
 - **Camera config**: id, name, ONVIF address, credentials reference, profile token, mounting {antenna offsets x/y (m), height above waterline (m), pan-zero offset (deg), pan direction sign}, limits (read from camera or overridden), home preset token.
@@ -109,7 +113,7 @@ Signal K PUT handlers on `vessels.self` (names provisional):
 - `sensors.cameraTracker.<cameraId>.track` — value `{ "target": { "kind": "ais"|"fused"|"position", "id": "...", "position": {...} }, "zoom": "auto"|<0..1> }`.
 - `sensors.cameraTracker.<cameraId>.stop`
 - `sensors.cameraTracker.<cameraId>.home`
-- Plugin REST routes under `/plugins/signalk-camera-tracker/`: `GET /cameras`, `GET /cameras/:id/session`, `GET /targets` (candidates, with speed over ground where reported), `GET /cameras/:id/snapshot`, `GET /cameras/:id/zoom`, `POST /cameras/:id/track|stop|home|move|zoom|follow-closest`, `POST /cameras/:id/recalibrate|calibrate-offset` (admin only). A zoom set by hand holds for every target until automatic zoom is switched back on. While recalibrating, tracking waits and manual moves are refused. A manual `move` stops by itself after 1.5 s unless renewed. Reading needs read access and control needs write access, on servers that support per-route access levels; older servers keep all of them admin-only.
+- Plugin REST routes under `/plugins/signalk-camera-tracker/`: `GET /cameras`, `GET /cameras/:id/session`, `GET /cameras/:id/loudhailer`, `POST /cameras/:id/speak {phrase}`, `POST /cameras/:id/speak/stop`, `GET /targets` (candidates, with speed over ground where reported), `GET /cameras/:id/snapshot`, `GET /cameras/:id/zoom`, `POST /cameras/:id/track|stop|home|move|zoom|follow-closest`, `POST /cameras/:id/recalibrate|calibrate-offset` (admin only). A zoom set by hand holds for every target until automatic zoom is switched back on. While recalibrating, tracking waits and manual moves are refused. A manual `move` stops by itself after 1.5 s unless renewed. Reading needs read access and control needs write access, on servers that support per-route access levels; older servers keep all of them admin-only.
 
 ### 6.2 Events / Streaming
 

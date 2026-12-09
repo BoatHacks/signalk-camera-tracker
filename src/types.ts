@@ -67,6 +67,10 @@ export interface CameraConfig {
   pictureAlerts?: boolean;
   /** Degrees below horizontal for the view buttons (default 20). */
   viewDownAngle?: number;
+  /** The loudhailer: recorded phrases through the camera's speaker. */
+  loudhailer?: boolean;
+  /** Camera volume for the loudhailer, 1 to 100. */
+  speakerVolume?: number;
   /** Write what the camera is looking at onto its picture. */
   caption?: boolean;
   /** Corrects the camera's zoom reading; rising in both values. */

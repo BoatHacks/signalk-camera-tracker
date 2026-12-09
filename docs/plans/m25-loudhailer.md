@@ -48,9 +48,17 @@ checked before the files ship.
 ## Implementation Steps
 
 - [x] Agree the phrases (recording waits for the voice)
-- [ ] Route and playback with tests
-- [ ] Webapp buttons
-- [ ] README, CHANGELOG
+- [x] Route and playback with tests
+- [x] Webapp buttons
+- [x] README, CHANGELOG
+
+## Built
+
+Voice: espeak-ng (en-gb RP, 140 words a minute), made by `scripts/generate-audio.sh`;
+Piper stays an option once the owner's container can be reached. The volume is one
+setting per camera, which is also the cap. Repeats: one at a time and a one-second
+pause, nothing more. Not checked on hardware: the phrases themselves on the camera
+(only a test tone was).
 
 ## Files to Create/Modify
 

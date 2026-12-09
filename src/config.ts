@@ -267,6 +267,10 @@ function parseCamera(
     mounting: parseMounting(raw.mounting),
     followClosest: raw.followClosest === true && raw.lookout !== true,
     lookout: raw.lookout === true,
+    loudhailer: raw.loudhailer === true,
+    speakerVolume: finite(raw.speakerVolume)
+      ? Math.min(100, Math.max(1, Math.round(raw.speakerVolume)))
+      : 30,
     trackAlerts: raw.trackAlerts === true,
     siren: raw.siren === true,
     caption: raw.caption === true,
@@ -457,6 +461,23 @@ export function buildSchema() {
               default: 60,
               minimum: 10,
               maximum: 170,
+            },
+            loudhailer: {
+              type: "boolean" as const,
+              title:
+                "Loudhailer: recorded phrases through the camera's speaker",
+              description:
+                'Buttons in the webapp play warnings such as "Keep clear". Dahua cameras with a speaker only. Off by default.',
+              default: false,
+            },
+            speakerVolume: {
+              type: "number" as const,
+              title: "Loudhailer: camera speaker volume (1 to 100)",
+              description:
+                "Set on the camera before each phrase; also the volume of its own warning sounds. The upper limit for the loudhailer.",
+              default: 30,
+              minimum: 1,
+              maximum: 100,
             },
             viewDownAngle: {
               type: "number" as const,

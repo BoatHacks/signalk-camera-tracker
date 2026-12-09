@@ -180,6 +180,29 @@ export function registerRoutes(
       res.json(m.session(id));
     }),
   );
+  read.get(
+    "/cameras/:id/loudhailer",
+    forCamera(async (m, id, _req, res) => res.json(await m.loudhailer(id))),
+  );
+  write.post(
+    "/cameras/:id/speak",
+    forCamera(async (m, id, req, res) => {
+      const phrase = isRecord(req.body) ? req.body.phrase : undefined;
+      if (typeof phrase !== "string") {
+        res.status(400).json({ message: "phrase must be a phrase id" });
+        return;
+      }
+      await m.speak(id, phrase);
+      res.json(await m.loudhailer(id));
+    }),
+  );
+  write.post(
+    "/cameras/:id/speak/stop",
+    forCamera(async (m, id, _req, res) => {
+      await m.stopSpeaking(id);
+      res.json(await m.loudhailer(id));
+    }),
+  );
   write.post(
     "/cameras/:id/lookout",
     forCamera(async (m, id, req, res) => {

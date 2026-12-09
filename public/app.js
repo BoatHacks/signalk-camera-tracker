@@ -415,6 +415,33 @@ async function loadInView() {
   );
 }
 
+/** The phrases of the loudhailer, where this camera may speak. */
+async function loadLoudhailer() {
+  const id = selected;
+  const found = await api(path("loudhailer"));
+  if (id !== selected) return;
+  $("loudhailer").hidden = !found.enabled;
+  $("speakstop").hidden = !found.speaking;
+  updateList(
+    $("phrases"),
+    found.enabled ? found.phrases : [],
+    (p) => p.id,
+    (p) =>
+      row(
+        () =>
+          control("Playing…", async () => {
+            await api(path("speak"), { phrase: p.id });
+            await loadLoudhailer();
+          }),
+        ["span"],
+      ),
+    (node, p) => {
+      node.querySelector("span").textContent = p.text;
+      node.querySelector("button").disabled = Boolean(found.speaking);
+    },
+  );
+}
+
 const TABS = [
   "targets",
   "waypoints",
@@ -515,6 +542,7 @@ function selectTab(name) {
   if (name === "waypoints") showWaypoints();
   if (name === "pictures") void showPictures();
   if (name === "manual" || name === "setup") void attempt(loadViews);
+  if (name === "manual") void attempt(loadLoudhailer);
 }
 
 function showWaypoints() {
@@ -688,6 +716,11 @@ $("lookout").onchange = () => {
     show(await api(path("lookout"), { enabled }));
   });
 };
+$("speakstop").onclick = () =>
+  control("Stopping…", async () => {
+    await api(path("speak/stop"), {});
+    await loadLoudhailer();
+  });
 $("lookoutnext").onclick = () =>
   control("Next vessel…", async () =>
     show(await api(path("lookout/next"), {})),
@@ -748,6 +781,10 @@ void attempt(loadCameras).then(() => {
   every(2000, async () => {
     // Only where it is shown: each asks the camera where it points.
     if (selected && !$("panel-targets").hidden) await loadInView();
+  });
+  every(1500, async () => {
+    // Shows what is playing, and ends the Stop button when it is over.
+    if (selected && !$("panel-manual").hidden) await loadLoudhailer();
   });
   every(1500, async () => {
     if (selected) await loadZoom();

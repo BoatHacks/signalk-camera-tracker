@@ -114,6 +114,8 @@ One `Tracker` per camera runs the state machine of SPEC §3: `idle → acquiring
 
 **Pictures** (`src/snapshots/`): `pictures` takes and tags one, `exif` writes the EXIF block, `details` builds its comment, `store` files them and enforces the limits. They live in `snapshots/` in the plugin's data directory.
 
+**Loudhailer** (`src/audio/`): `talk.ts` plays G.711 A-law over the Dahua talk stream (RTSP over TCP with digest authentication, DHAV frames in `dhav.ts`, A-law in `alaw.ts`), a few frames ahead of real time; `phrases.ts` reads the shipped audio in `audio/`. The Dahua driver sets the speaker volume and calls it; the session manager keeps one phrase per camera playing.
+
 **Lookout round** (`src/tracker/lookout.ts`, and the session manager): `selectRound` is a pure function (range, reachability, alert order, at most N); the session manager keeps a round per camera, advances it on dwell, loss or timeout, and treats it like follow-closest for user commands and collision alerts.
 
 **What is in view** (`src/geometry/view.ts`, `src/targets/waypoints.ts`): `cameraView` inverts the aim geometry to the bearing and depression of the picture's middle and its field of view; `inView` keeps the candidates inside it, left to right. Waypoints come from the server's resources API.

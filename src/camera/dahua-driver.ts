@@ -9,6 +9,7 @@ import {
   type CameraDriver,
   type CameraPose,
 } from "./driver.js";
+import { playTalk } from "../audio/talk.js";
 import { DigestClient } from "./digest-auth.js";
 import type { CameraConfig, CameraLimits } from "../types.js";
 
@@ -75,6 +76,8 @@ const LENSES = new Map<string, Lens>([
 ]);
 
 /** Models whose siren has been heard to work; others are not offered one. */
+/** Models whose speaker has been heard to work from the talk stream. */
+const SPEAKER_MODELS = new Set(["DH-SD3C405DB-GNY-A-PV"]);
 const SIREN_MODELS = new Set(["DH-SD3C405DB-GNY-A-PV"]);
 
 const ZOOM_MIN = ZOOM_TABLE[0]![1];
@@ -146,12 +149,21 @@ export class DahuaDriver implements CameraDriver {
   private queue: Promise<unknown> = Promise.resolve();
   /** Keeps a siren stop from overtaking the start before it. */
   private sirenQueue: Promise<unknown> = Promise.resolve();
+  /** The speaker volume as last set, so it is not set again for nothing. */
+  private speakerVolume: number | undefined;
   /** Bumped by stop(): queued moves from before it are dropped. */
   private generation = 0;
 
   constructor(
     private readonly config: CameraConfig,
-    opts: { timeoutMs?: number; moveTimeoutMs?: number } = {},
+    private readonly opts: {
+      timeoutMs?: number;
+      moveTimeoutMs?: number;
+      /** Where the talk stream is, when not the address on port 554. */
+      rtspHost?: string;
+      rtspPort?: number;
+      paceMs?: number;
+    } = {},
   ) {
     const base = /^https?:\/\//.test(config.address)
       ? config.address
@@ -159,8 +171,8 @@ export class DahuaDriver implements CameraDriver {
     this.base = base;
     const client = (timeoutMs: number) =>
       new DigestClient(base, config.user, config.password, timeoutMs);
-    this.client = client(opts.timeoutMs ?? 4000);
-    this.motion = client(opts.moveTimeoutMs ?? 30_000);
+    this.client = client(this.opts.timeoutMs ?? 4000);
+    this.motion = client(this.opts.moveTimeoutMs ?? 30_000);
   }
 
   private async ptz(query: string, client = this.client): Promise<string> {
@@ -388,6 +400,32 @@ export class DahuaDriver implements CameraDriver {
   private async model(): Promise<string> {
     const kv = parseKv(await this.get("magicBox.cgi?action=getDeviceType"));
     return kv.get("type") ?? "";
+  }
+
+  async hasSpeaker(): Promise<boolean> {
+    return SPEAKER_MODELS.has(await this.model());
+  }
+
+  async speak(
+    audio: Buffer,
+    options: { volume: number; signal?: AbortSignal },
+  ): Promise<void> {
+    const volume = Math.min(100, Math.max(1, Math.round(options.volume)));
+    if (this.speakerVolume !== volume) {
+      await this.get(
+        `configManager.cgi?action=setConfig&AudioOutputVolume%5B0%5D=${volume}`,
+      );
+      this.speakerVolume = volume;
+    }
+    await playTalk({
+      host: this.opts.rtspHost ?? new URL(this.base).hostname,
+      ...(this.opts.rtspPort !== undefined && { port: this.opts.rtspPort }),
+      user: this.config.user,
+      password: this.config.password,
+      audio,
+      ...(this.opts.paceMs !== undefined && { paceMs: this.opts.paceMs }),
+      ...(options.signal && { signal: options.signal }),
+    });
   }
 
   async hasSiren(): Promise<boolean> {

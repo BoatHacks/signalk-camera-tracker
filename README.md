@@ -40,6 +40,12 @@ With this switched on, the camera follows the nearest AIS vessel or radar target
 
 With this switched on (per camera, not together with following the closest vessel), the camera visits the vessels around the boat in turn, so one camera keeps an eye on several. It takes the vessels within **Lookout round: vessels within this range** (3 nm), at most **vessels per round** (8) that the camera can turn to, with those that have a collision alert first and then nearest first, and stays on each for **seconds on each vessel** (10), counted from when the camera has arrived. Each vessel comes once per round; the list is made again at the start of the next round. With nobody around the camera goes home. **Next vessel** moves on at once. Like following the closest vessel, a command of yours pauses it until you switch it on again or press **Next vessel**, and a collision alert takes over.
 
+## Loudhailer
+
+Per camera, off by default (**Loudhailer** in Plugin Config): buttons in the webapp's Manual tab play recorded phrases through the camera's speaker, for example "WARNING. Keep your distance." and "This situation is being recorded on video." Only Dahua cameras known to have a speaker. **Camera speaker volume** (1 to 100, default 30) is set on the camera before each phrase and is also the volume of its own warning sounds; a phrase from the masthead needs more than you would think. Routes: `GET /cameras/<id>/loudhailer`, `POST /cameras/<id>/speak {phrase}` and `POST /cameras/<id>/speak/stop`.
+
+The phrases are in `audio/`, made with `scripts/generate-audio.sh` (espeak-ng and ffmpeg); to change the wording or the voice, edit `audio/phrases.json` and run it.
+
 ## Pictures
 
 **Take picture** saves what the camera sees on the Signal K server; **Save pictures of a collision alert** (per camera, off) takes one when the camera reaches the vessel and one 30 s later. The **Pictures** tab shows them, with keep, download and delete.

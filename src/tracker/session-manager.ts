@@ -16,6 +16,7 @@ import {
 import type { CameraConfig, Mounting, PluginSettings } from "../types.js";
 import { keyOf, nextClosest, type Followed } from "./closest.js";
 import { selectRound } from "./lookout.js";
+import type { Phrase, PhraseLibrary } from "../audio/phrases.js";
 import { ALERT_RANK, readAlerts } from "../alerts/alert-source.js";
 import { wrapPi, deg } from "../geometry/angles.js";
 import { Tracker, type TrackerSnapshot } from "./tracker.js";
@@ -51,6 +52,8 @@ export interface SessionManagerDeps {
   viewStore?: ViewFile;
   /** Where to read the waypoints from. */
   waypoints?: WaypointSource;
+  /** The recorded phrases of the loudhailer. */
+  phrases?: PhraseLibrary;
   settings: PluginSettings;
   data: DataApi;
   createDriver: (camera: CameraConfig) => CameraDriver;
@@ -143,6 +146,9 @@ interface Round {
   /** Gone home because nobody qualifies. */
   waiting?: boolean;
 }
+
+/** A pause between two phrases of the loudhailer. */
+const SPEAK_GAP_MS = 1000;
 
 interface Entry {
   jogTimer?: NodeJS.Timeout;
@@ -429,6 +435,70 @@ export class SessionManager {
       }
       await this.lookoutAdvance(id, round, now);
     }
+  }
+
+  private readonly speaking = new Map<
+    string,
+    { phrase: string; abort: AbortController }
+  >();
+  private readonly spokeAt = new Map<string, number>();
+
+  /** What the loudhailer of a camera offers, and what it is playing. */
+  async loudhailer(id: string): Promise<{
+    enabled: boolean;
+    speaking?: string;
+    phrases: Phrase[];
+  }> {
+    const { config, driver } = this.entry(id);
+    const speaking = this.speaking.get(id)?.phrase;
+    return {
+      enabled:
+        config.loudhailer === true && (await driver.hasSpeaker?.()) === true,
+      ...(speaking && { speaking }),
+      phrases: this.deps.phrases?.list() ?? [],
+    };
+  }
+
+  /** Start playing a phrase; it plays on while this returns. */
+  async speak(id: string, phraseId: string): Promise<void> {
+    const { config, driver } = this.entry(id);
+    const audio = await this.deps.phrases?.audio(phraseId);
+    if (!audio) throw new NotFoundError(`no phrase "${phraseId}"`);
+    if (!config.loudhailer) {
+      throw new UnavailableError("the loudhailer is off for this camera");
+    }
+    if (!(await driver.hasSpeaker?.()) || !driver.speak) {
+      throw new UnavailableError("the camera has no speaker");
+    }
+    if (this.speaking.has(id)) {
+      throw new UnavailableError("already playing a phrase");
+    }
+    const last = this.spokeAt.get(id);
+    if (last !== undefined && this.now() - last < SPEAK_GAP_MS) {
+      throw new UnavailableError("wait a moment before the next phrase");
+    }
+    const abort = new AbortController();
+    this.speaking.set(id, { phrase: phraseId, abort });
+    void driver
+      .speak(audio, {
+        volume: config.speakerVolume ?? 30,
+        signal: abort.signal,
+      })
+      .catch((e: unknown) => {
+        this.deps.onProblem?.(
+          id,
+          `loudhailer: ${e instanceof Error ? e.message : String(e)}`,
+        );
+      })
+      .finally(() => {
+        this.speaking.delete(id);
+        this.spokeAt.set(id, this.now());
+      });
+  }
+
+  stopSpeaking(id: string): Promise<void> {
+    this.speaking.get(id)?.abort.abort();
+    return Promise.resolve();
   }
 
   /** Switch the lookout round on or off; it replaces following the closest vessel. */
