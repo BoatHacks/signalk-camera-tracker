@@ -38,7 +38,7 @@ SPEC §3.4, §9; ARCHITECTURE §2.4;
 ## Implementation Steps
 
 - [ ] Audibility trial from the intended position
-- [ ] Talk-stream sender with tests
+- [x] Talk-stream sender with tests (`src/audio/talk.ts`, not yet tried on a camera)
 - [ ] Fragments and composer
 - [ ] Triggers, config, README, CHANGELOG
 

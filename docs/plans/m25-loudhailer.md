@@ -20,9 +20,25 @@ sender of [M24](m24-spoken-warnings.md).
 - Dahua only.
 - Later, not planned in detail: push to talk, which browsers allow only on `https://`.
 
+## Phrases
+
+Agreed 2026-12-09, worded after the IMO Standard Marine Communication Phrases (message
+markers; "keep clear", "running into danger"), with ATTENTION in place of INSTRUCTION.
+
+No marker: "This situation is being recorded on video."
+
+ATTENTION: "Reduce your speed." / "Alter course to starboard." / "Fend off."
+
+WARNING: "You are too close. Keep clear." / "Keep your distance." / "Keep clear of
+this vessel." / "You are being recorded. Leave the area." / "You are running into
+danger. Risk of collision." / "It is dangerous to anchor in your present position."
+
+The voice is Piper, run once on the owner's Wyoming container; its licence is to be
+checked before the files ship.
+
 ## Open questions
 
-- Which phrases?
+- None on the phrases.
 
 ## Test Strategy
 
@@ -31,7 +47,7 @@ sender of [M24](m24-spoken-warnings.md).
 
 ## Implementation Steps
 
-- [ ] Agree the phrases and record them
+- [x] Agree the phrases (recording waits for the voice)
 - [ ] Route and playback with tests
 - [ ] Webapp buttons
 - [ ] README, CHANGELOG

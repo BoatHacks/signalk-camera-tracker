@@ -7,7 +7,7 @@ import { CameraError } from "./driver.js";
 
 const md5 = (s: string) => createHash("md5").update(s).digest("hex");
 
-interface Challenge {
+export interface Challenge {
   realm: string;
   nonce: string;
   opaque?: string;
@@ -20,7 +20,7 @@ export interface DigestResponse {
   contentType: string;
 }
 
-function parseChallenge(header: string | null): Challenge | undefined {
+export function parseChallenge(header: string | null): Challenge | undefined {
   if (!header) return undefined;
   const m = /Digest\s+(.*)$/i.exec(header);
   if (!m) return undefined;
@@ -42,6 +42,33 @@ function parseChallenge(header: string | null): Challenge | undefined {
   return challenge;
 }
 
+/** The Authorization header answering a challenge, for HTTP and for RTSP. */
+export function digestAuthorization(
+  user: string,
+  password: string,
+  c: Challenge,
+  method: string,
+  uri: string,
+): string {
+  const nc = "00000001";
+  const cnonce = randomBytes(8).toString("hex");
+  const ha1 = md5(`${user}:${c.realm}:${password}`);
+  const ha2 = md5(`${method}:${uri}`);
+  const response = c.qop
+    ? md5(`${ha1}:${c.nonce}:${nc}:${cnonce}:${c.qop}:${ha2}`)
+    : md5(`${ha1}:${c.nonce}:${ha2}`);
+  const parts = [
+    `username="${user}"`,
+    `realm="${c.realm}"`,
+    `nonce="${c.nonce}"`,
+    `uri="${uri}"`,
+    `response="${response}"`,
+  ];
+  if (c.qop) parts.push(`qop=${c.qop}`, `nc=${nc}`, `cnonce="${cnonce}"`);
+  if (c.opaque) parts.push(`opaque="${c.opaque}"`);
+  return `Digest ${parts.join(", ")}`;
+}
+
 /**
  * Every request answers a challenge of its own, which costs a round trip.
  * Sharing a nonce between requests made at the same time got about 7 % of them
@@ -57,23 +84,7 @@ export class DigestClient {
   ) {}
 
   private authorization(c: Challenge, method: string, uri: string): string {
-    const nc = "00000001";
-    const cnonce = randomBytes(8).toString("hex");
-    const ha1 = md5(`${this.user}:${c.realm}:${this.password}`);
-    const ha2 = md5(`${method}:${uri}`);
-    const response = c.qop
-      ? md5(`${ha1}:${c.nonce}:${nc}:${cnonce}:${c.qop}:${ha2}`)
-      : md5(`${ha1}:${c.nonce}:${ha2}`);
-    const parts = [
-      `username="${this.user}"`,
-      `realm="${c.realm}"`,
-      `nonce="${c.nonce}"`,
-      `uri="${uri}"`,
-      `response="${response}"`,
-    ];
-    if (c.qop) parts.push(`qop=${c.qop}`, `nc=${nc}`, `cnonce="${cnonce}"`);
-    if (c.opaque) parts.push(`opaque="${c.opaque}"`);
-    return `Digest ${parts.join(", ")}`;
+    return digestAuthorization(this.user, this.password, c, method, uri);
   }
 
   async request(
