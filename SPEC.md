@@ -59,6 +59,10 @@ A Signal K server plugin that keeps one or more boat-mounted ONVIF pan-tilt-zoom
 
 A per-camera switch (Plugin Config and webapp, saved to the same setting). The camera follows the nearest listed candidate, changing only after 10 s and for one at least 20% closer, or when the followed one disappears. A user command pauses it until switched on again or restarted; a resumed target also pauses it. Switching it off stops the camera. Collision alerts take priority.
 
+### 3.3a Lookout round
+
+A per-camera switch (Plugin Config and webapp), not together with following the closest vessel: switching one on switches the other off. The camera visits the vessels within the lookout range (5556 m, 3 nm) that it can turn to, at most eight, each once per round and for ten seconds counted from arrival. Vessels with a collision alert come first, the more serious and the sooner first; the rest nearest first. The list is made at the start of each round, not during one; a vessel that is lost or cannot be reached within 30 s is skipped at once. With nobody to look at the camera goes home, once, and looks again every second. A user command pauses the round until it is switched on again or **Next vessel** is pressed; a collision alert or the alert response takes over and the round starts afresh afterwards. Settings: range, seconds on each vessel and vessels per round.
+
 ### 3.4 Collision alerts
 
 A camera that responds to alerts starts a session on the alerting vessel, marked as automatic. The most urgent alert wins (level, then time to closest approach); alerts of the same level are not swapped. 30 s after it clears, the camera returns to the user's earlier target, or else goes home. A user command wins over all alerts raised at that moment, until they clear or rise. Automatic sessions are not remembered across restarts. Details: `docs/plans/m13-collision-alerts.md`.

@@ -264,6 +264,28 @@ describe("webapp", () => {
     });
   });
 
+  it("switches the lookout round, with a button for the next vessel while it runs", async () => {
+    const box = el<HTMLInputElement>("lookout");
+    box.checked = true;
+    box.dispatchEvent(new Event("change"));
+    await vi.waitFor(() =>
+      expect(sent("lookout")).toEqual([{ enabled: true }]),
+    );
+    expect(el("lookoutnext").hidden).toBe(true);
+    Object.assign(session, { lookout: true });
+    await vi.waitFor(() => expect(el("lookoutnext").hidden).toBe(false), {
+      timeout: 3000,
+    });
+    expect(box.checked).toBe(true);
+    el("lookoutnext").click();
+    await vi.waitFor(() => expect(sent("lookout/next")).toEqual([{}]));
+    delete (session as { lookout?: boolean }).lookout;
+    await vi.waitFor(() => expect(el("lookoutnext").hidden).toBe(true), {
+      timeout: 3000,
+    });
+    expect(box.checked).toBe(false);
+  });
+
   it("shows one group of controls at a time", () => {
     const shown = () =>
       Array.from(document.querySelectorAll<HTMLElement>("[role=tabpanel]"))

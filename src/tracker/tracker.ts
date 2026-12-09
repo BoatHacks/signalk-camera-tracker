@@ -41,6 +41,8 @@ export interface TrackerSnapshot {
   collisionAlert?: boolean;
   /** "Follow the closest vessel" is in charge of the target. */
   followClosest?: boolean;
+  /** The lookout round is in charge of the target. */
+  lookout?: boolean;
   /** Zoom set by hand, as a fraction of the camera's range; absent = automatic. */
   fixedZoom?: number;
   /** The camera's picture carries a caption saying what it is doing. */

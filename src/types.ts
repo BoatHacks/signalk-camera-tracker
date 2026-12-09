@@ -57,6 +57,8 @@ export interface CameraConfig {
   hfovWide?: number;
   /** Always follow the closest vessel. */
   followClosest?: boolean;
+  /** Visit the nearby vessels in turn; not together with followClosest. */
+  lookout?: boolean;
   /** Track the vessel that raises a collision alert. */
   trackAlerts?: boolean;
   /** Sound the siren when starting on a collision alert. */
@@ -89,6 +91,12 @@ export interface PluginSettings {
   attitudeStaleSeconds: number;
   /** Targets farther away than this are not offered for picking. */
   targetListRangeMetres: number;
+  /** The lookout round leaves out vessels farther away than this, metres. */
+  lookoutRangeMetres: number;
+  /** Seconds on each vessel, counted from arrival. */
+  lookoutDwellSeconds: number;
+  /** Vessels per round at most. */
+  lookoutMaxVessels: number;
   resumeTracking: boolean;
   /** Lowest collision-alert level that cameras respond to. */
   alertLevel: "alert" | "warn" | "alarm";

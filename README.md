@@ -17,7 +17,8 @@ A Signal K server plugin that keeps boat-mounted pan-tilt-zoom (PTZ) cameras poi
 - **Webapp** (Webapps → Camera Tracker): picture, target list, track / stop / home, manual moves, live zoom, mounting calibration, PTZ recalibration (Dahua)
 - **Freeboard-SK extension**: the webapp as a side panel (no picture downloads there), "Point camera here" on vessels and chart points, and a field-of-view overlay (needs a Freeboard-SK that supports [plotter extensions](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md)). Freeboard hides the extension's button until **Show Toolbars** (top right) is on.
 - Returns to a home preset when the target stays lost
-- **Always follow the closest vessel** (per camera, in Plugin Config and the webapp)
+- **Always follow the closest vessel** (per camera, in Plugin Config and the webapp) or a **lookout round** over the vessels nearby
+- Routes: `POST /cameras/<id>/lookout {enabled}` and `POST /cameras/<id>/lookout/next`
 - **Collision alerts** (off by default): tracks the vessel that raises one, and can sound the camera's siren
 
 The webapp and the Freeboard panel are written for Chromium 69 (Navico and B&G displays) and newer; they have not been tried on such a display.
@@ -34,6 +35,10 @@ The webapp and the Freeboard panel are written for Chromium 69 (Navico and B&G d
 ## Following the closest vessel
 
 With this switched on, the camera follows the nearest AIS vessel or radar target in the target list (within **List targets within this range**). It changes only to a vessel at least 20% closer, and after at least 10 s. Moored neighbours count like any other vessel. Stop, Home, a manual move or choosing a target pauses it until you switch it on again or the plugin restarts. A collision alert takes priority.
+
+## Lookout round
+
+With this switched on (per camera, not together with following the closest vessel), the camera visits the vessels around the boat in turn, so one camera keeps an eye on several. It takes the vessels within **Lookout round: vessels within this range** (3 nm), at most **vessels per round** (8) that the camera can turn to, with those that have a collision alert first and then nearest first, and stays on each for **seconds on each vessel** (10), counted from when the camera has arrived. Each vessel comes once per round; the list is made again at the start of the next round. With nobody around the camera goes home. **Next vessel** moves on at once. Like following the closest vessel, a command of yours pauses it until you switch it on again or press **Next vessel**, and a collision alert takes over.
 
 ## Pictures
 

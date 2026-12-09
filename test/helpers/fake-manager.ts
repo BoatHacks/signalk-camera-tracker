@@ -92,6 +92,7 @@ export function makeManager(
   const drivers = new Map<string, FakeDriver>();
   const published: TrackerSnapshot[] = [];
   const saved: { id: string; on: boolean }[] = [];
+  const lookoutSaved: { id: string; on: boolean }[] = [];
   const manager = new SessionManager({
     settings,
     data,
@@ -112,7 +113,10 @@ export function makeManager(
     // The test machine's disk must not matter.
     freeBytes: () => Promise.resolve(1e12),
     ...(over.onProblem && { onProblem: over.onProblem }),
-    saveFollow: (c) => saved.push({ id: c.id, on: c.followClosest === true }),
+    saveFollow: (c) => {
+      saved.push({ id: c.id, on: c.followClosest === true });
+      lookoutSaved.push({ id: c.id, on: c.lookout === true });
+    },
   });
   /** Raise or change a collision alert, in the Collision Alerts shape. */
   const raise = (
@@ -137,5 +141,15 @@ export function makeManager(
       ).toISOString();
     }
   };
-  return { manager, drivers, published, saved, raise, clear, place, renew };
+  return {
+    manager,
+    drivers,
+    published,
+    saved,
+    lookoutSaved,
+    raise,
+    clear,
+    place,
+    renew,
+  };
 }

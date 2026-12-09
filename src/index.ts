@@ -218,6 +218,7 @@ export default function plugin(app: App): Plugin {
         saveFollow: (camera) =>
           saveCamera(config, camera.id, (saved) => {
             saved.followClosest = camera.followClosest;
+            saved.lookout = camera.lookout;
           }),
         onProblem: (id, message) => {
           problems.set(id, message);

@@ -30,6 +30,19 @@ export const DIRECTION_IDS: readonly string[] = DIRECTIONS.map(([id]) => id);
 /** A miss of this many degrees past a limit still counts as reachable. */
 const TOLERANCE_DEG = 0.25;
 
+/** Can the camera pan to this many degrees to starboard of straight ahead? */
+export function canTurnTo(
+  mounting: Mounting,
+  limits: CameraLimits,
+  relativeDegrees: number,
+): boolean {
+  const { clamped } = clampPan(
+    mounting.panZero + mounting.panSign * relativeDegrees,
+    limits,
+  );
+  return clamped <= TOLERANCE_DEG;
+}
+
 /** Each direction at the widest zoom, `downAngle` degrees below horizontal. */
 export function builtInViews(
   mounting: Mounting,
@@ -39,7 +52,7 @@ export function builtInViews(
   const wanted = mounting.orientation === "inverted" ? -downAngle : downAngle;
   const tilt = Math.min(limits.tiltMax, Math.max(limits.tiltMin, wanted));
   return DIRECTIONS.map(([id, name, relative]) => {
-    const { pan, clamped } = clampPan(
+    const { pan } = clampPan(
       mounting.panZero + mounting.panSign * relative,
       limits,
     );
@@ -49,7 +62,7 @@ export function builtInViews(
       pan,
       tilt,
       zoom: limits.zoomMin,
-      reachable: clamped <= TOLERANCE_DEG,
+      reachable: canTurnTo(mounting, limits, relative),
     };
   });
 }

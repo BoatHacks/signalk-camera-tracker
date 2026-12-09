@@ -23,6 +23,9 @@ export const SCHEMA_DEFAULTS: PluginSettings = {
   headingStaleSeconds: 5,
   attitudeStaleSeconds: 3,
   targetListRangeMetres: 20_000,
+  lookoutRangeMetres: 5556,
+  lookoutDwellSeconds: 10,
+  lookoutMaxVessels: 8,
   resumeTracking: false,
   alertLevel: "alarm",
   sirenSeconds: 3,
@@ -94,6 +97,21 @@ const RANGES: Record<NumericKey, { min: number; max: number; title: string }> =
       min: 500,
       max: 200_000,
       title: "List targets within this range (m)",
+    },
+    lookoutRangeMetres: {
+      min: 500,
+      max: 100_000,
+      title: "Lookout round: vessels within this range (m)",
+    },
+    lookoutDwellSeconds: {
+      min: 3,
+      max: 300,
+      title: "Lookout round: seconds on each vessel",
+    },
+    lookoutMaxVessels: {
+      min: 1,
+      max: 20,
+      title: "Lookout round: vessels per round",
     },
     sirenSeconds: {
       min: 1,
@@ -247,7 +265,8 @@ function parseCamera(
     user: str(raw.user),
     password: typeof raw.password === "string" ? raw.password : "",
     mounting: parseMounting(raw.mounting),
-    followClosest: raw.followClosest === true,
+    followClosest: raw.followClosest === true && raw.lookout !== true,
+    lookout: raw.lookout === true,
     trackAlerts: raw.trackAlerts === true,
     siren: raw.siren === true,
     caption: raw.caption === true,
@@ -367,6 +386,13 @@ export function buildSchema() {
               title: "Always follow the closest vessel",
               description:
                 "Also switched in the webapp. A command of the user pauses it until it is switched on again or the plugin restarts.",
+              default: false,
+            },
+            lookout: {
+              type: "boolean" as const,
+              title: "Lookout round",
+              description:
+                "Visit the vessels nearby in turn, nearest first or those with a collision alert first. Not together with following the closest vessel; also switched in the webapp.",
               default: false,
             },
             trackAlerts: {

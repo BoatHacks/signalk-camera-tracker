@@ -229,3 +229,31 @@ describe("in-view route", () => {
     expect((out.body as { items: unknown[] }).items).toHaveLength(1);
   });
 });
+
+describe("lookout routes", () => {
+  it("are for read-write users", () => {
+    const { access } = setup();
+    expect(access.get("POST /cameras/:id/lookout")).toBe("readwrite");
+    expect(access.get("POST /cameras/:id/lookout/next")).toBe("readwrite");
+  });
+
+  it("switch the round on and off, and answer 400 for anything else", async () => {
+    const { call } = setup();
+    const on = await call("POST /cameras/:id/lookout", "mast", {
+      enabled: true,
+    });
+    expect(on.status).toBe(200);
+    expect((on.body as { lookout?: boolean }).lookout).toBe(true);
+    const off = await call("POST /cameras/:id/lookout", "mast", {
+      enabled: false,
+    });
+    expect((off.body as { lookout?: boolean }).lookout).toBeUndefined();
+    expect(
+      (await call("POST /cameras/:id/lookout", "mast", { enabled: "yes" }))
+        .status,
+    ).toBe(400);
+    expect(
+      (await call("POST /cameras/:id/lookout/next", "mast", {})).status,
+    ).toBe(409);
+  });
+});

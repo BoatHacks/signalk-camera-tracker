@@ -172,6 +172,8 @@ function show(session) {
   // The camera's own caption already says it, where the picture is shown.
   $("state").hidden = videoShown && captionShowsState(session);
   $("followclosest").checked = session.followClosest === true;
+  $("lookout").checked = session.lookout === true;
+  $("lookoutnext").hidden = session.lookout !== true;
   if (session.state !== "offline" && !zoomSending) {
     const auto = session.fixedZoom === undefined;
     $("autozoom").checked = auto;
@@ -680,6 +682,16 @@ $("followclosest").onchange = () => {
     show(await api(path("follow-closest"), { enabled }));
   });
 };
+$("lookout").onchange = () => {
+  const enabled = $("lookout").checked;
+  void control(enabled ? "Starting…" : "Stopping…", async () => {
+    show(await api(path("lookout"), { enabled }));
+  });
+};
+$("lookoutnext").onclick = () =>
+  control("Next vessel…", async () =>
+    show(await api(path("lookout/next"), {})),
+  );
 $("autozoom").onchange = () => {
   $("zoom").disabled = $("autozoom").checked;
   void sendZoom(zoomChoice());

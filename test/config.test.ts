@@ -110,6 +110,30 @@ describe("mergeSettings cameras", () => {
     });
   });
 
+  it("has the lookout round off, and bounds its settings", () => {
+    const { settings } = mergeSettings({ cameras: [valid] });
+    expect(settings.cameras[0]?.lookout).toBe(false);
+    expect(SCHEMA_DEFAULTS).toMatchObject({
+      lookoutRangeMetres: 5556,
+      lookoutDwellSeconds: 10,
+      lookoutMaxVessels: 8,
+    });
+    expect(
+      mergeSettings({ cameras: [{ ...valid, lookout: true }] }).settings
+        .cameras[0]?.lookout,
+    ).toBe(true);
+    const out = mergeSettings({
+      lookoutRangeMetres: 10,
+      lookoutDwellSeconds: 9999,
+      lookoutMaxVessels: 100,
+    }).settings;
+    expect(out).toMatchObject({
+      lookoutRangeMetres: 500,
+      lookoutDwellSeconds: 300,
+      lookoutMaxVessels: 20,
+    });
+  });
+
   it("keeps the down angle of the view buttons within 0 to 90 degrees", () => {
     const angle = (viewDownAngle: unknown) =>
       mergeSettings({ cameras: [{ ...valid, viewDownAngle }] }).settings

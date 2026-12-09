@@ -30,10 +30,17 @@ SPEC §3.3 (following the closest vessel), §10.2; ARCHITECTURE §9.
 
 ## Implementation Steps
 
-- [ ] Round selection as a pure function, with tests
-- [ ] Mode in the session manager
-- [ ] Setting, route, webapp toggle and "next" button
-- [ ] SPEC, README, CHANGELOG
+- [x] Round selection as a pure function, with tests
+- [x] Mode in the session manager
+- [x] Setting, route, webapp toggle and "next" button
+- [x] SPEC, README, CHANGELOG
+
+## Built
+
+Reachability looks at the pan only (the vessel's bearing against the camera's turning
+range). A vessel the camera cannot acquire within 30 s is skipped. The collision-alert
+order uses the alert level and then the time to the closest approach where the producer
+gives one. Not checked on hardware beyond the tests: how the slews feel.
 
 ## Files to Create/Modify
 

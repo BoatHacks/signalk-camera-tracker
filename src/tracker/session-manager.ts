@@ -1,6 +1,5 @@
 import { Pictures } from "../snapshots/pictures.js";
 import { PictureStore } from "../snapshots/store.js";
-import { readAlerts } from "../alerts/alert-source.js";
 import { Captions, type CaptionStore } from "../caption/captions.js";
 import { composeCaption } from "../caption/compose.js";
 import { AlertResponder, type UserTarget } from "../alerts/alert-responder.js";
@@ -16,11 +15,18 @@ import {
 } from "../targets/target-source.js";
 import type { CameraConfig, Mounting, PluginSettings } from "../types.js";
 import { keyOf, nextClosest, type Followed } from "./closest.js";
+import { selectRound } from "./lookout.js";
+import { ALERT_RANK, readAlerts } from "../alerts/alert-source.js";
+import { wrapPi, deg } from "../geometry/angles.js";
 import { Tracker, type TrackerSnapshot } from "./tracker.js";
 import { cameraView, inView } from "../geometry/view.js";
 import { distance, initialBearing } from "../geometry/earth.js";
 import { listWaypoints, type WaypointSource } from "../targets/waypoints.js";
-import { builtInViews, type BuiltInView } from "../views/geometry.js";
+import {
+  builtInViews,
+  canTurnTo,
+  type BuiltInView,
+} from "../views/geometry.js";
 import { ViewStore, type ViewFile } from "../views/store.js";
 
 // Owns one driver and one tracker per configured camera, and remembers what is
@@ -128,6 +134,16 @@ export interface ZoomInfo {
   max: number;
 }
 
+/** A lookout camera gives up on a vessel it cannot reach by this time. */
+const ACQUIRE_TIMEOUT_MS = 30_000;
+
+interface Round {
+  queue: Candidate[];
+  current?: { started: number; arrived?: number };
+  /** Gone home because nobody qualifies. */
+  waiting?: boolean;
+}
+
 interface Entry {
   jogTimer?: NodeJS.Timeout;
   /** Zoom set by hand; used for every target until automatic zoom returns. */
@@ -145,7 +161,12 @@ export class SessionManager {
   private readonly remembered = new Map<string, UserTarget>();
   private readonly now: () => number;
   /** Cameras whose target the plugin chose, and why. */
-  private readonly automatic = new Map<string, "alert" | "closest">();
+  private readonly automatic = new Map<
+    string,
+    "alert" | "closest" | "lookout"
+  >();
+  /** Each lookout camera's round: who is still to be visited, and who now. */
+  private readonly rounds = new Map<string, Round>();
   /** Cameras where a command of the user holds back "follow the closest". */
   private readonly paused = new Set<string>();
   private readonly followed = new Map<string, Followed>();
@@ -236,6 +257,7 @@ export class SessionManager {
       ...(this.captions.visible(id) && { captioned: true }),
       ...(this.automatic.get(id) === "alert" && { collisionAlert: true }),
       ...(this.following(id) && { followClosest: true }),
+      ...(this.lookingOut(id) && { lookout: true }),
     };
   }
 
@@ -246,10 +268,16 @@ export class SessionManager {
     );
   }
 
+  private lookingOut(id: string): boolean {
+    return (
+      this.entries.get(id)?.config.lookout === true && !this.paused.has(id)
+    );
+  }
+
   private async follow(
     id: string,
     ref: TargetRef,
-    why: "alert" | "closest",
+    why: "alert" | "closest" | "lookout",
   ): Promise<void> {
     const entry = this.entries.get(id);
     if (!entry) return;
@@ -263,10 +291,13 @@ export class SessionManager {
     const entry = this.entries.get(id);
     // Nothing to do if the tracker already gave up and nothing came before.
     if (!entry || (!this.automatic.delete(id) && !previous)) return;
-    // Following the closest vessel takes over from here by itself.
+    // Following the closest vessel or the lookout takes over from here by itself.
     this.followed.delete(id);
+    this.rounds.delete(id);
     if (previous) await entry.tracker.start(previous.ref, previous.zoom);
-    else if (!this.following(id)) await entry.tracker.home();
+    else if (!this.following(id) && !this.lookingOut(id)) {
+      await entry.tracker.home();
+    }
     this.deps.publish(entry.tracker.snapshot());
   }
 
@@ -296,6 +327,10 @@ export class SessionManager {
   async setFollowClosest(id: string, enabled: boolean): Promise<void> {
     const { config, tracker } = this.entry(id);
     config.followClosest = enabled;
+    if (enabled) {
+      config.lookout = false;
+      this.rounds.delete(id);
+    }
     this.paused.delete(id);
     this.followed.delete(id);
     this.deps.saveFollow?.(config);
@@ -309,6 +344,134 @@ export class SessionManager {
     this.deps.publish(this.view(tracker.snapshot()));
   }
 
+  /** Which vessels a lookout camera visits next: a new round, from the data now. */
+  private async newRound(id: string, now: number): Promise<Candidate[]> {
+    const entry = this.entry(id);
+    const { limits } = await entry.driver.caps();
+    const own = this.pose.read(now);
+    const alerts = new Map(
+      readAlerts(this.deps.data, this.deps.settings.alertLevel).map((a) => [
+        a.target.id,
+        {
+          rank: ALERT_RANK[a.level],
+          ...(a.tcpa !== undefined && { tcpa: a.tcpa }),
+        },
+      ]),
+    );
+    const { settings } = this.deps;
+    return selectRound(this.targets.listCandidates(now), {
+      rangeMetres: settings.lookoutRangeMetres,
+      max: settings.lookoutMaxVessels,
+      alerts,
+      // Without a heading nobody can tell: leave it to the tracker.
+      canReach: (c) =>
+        !own.ok ||
+        canTurnTo(
+          entry.config.mounting,
+          limits,
+          deg(wrapPi(c.bearing - own.pose.heading)),
+        ),
+    });
+  }
+
+  private async lookoutAdvance(
+    id: string,
+    round: Round,
+    now: number,
+  ): Promise<void> {
+    const entry = this.entry(id);
+    delete round.current;
+    let next = round.queue.shift();
+    if (!next) {
+      round.queue = await this.newRound(id, now);
+      next = round.queue.shift();
+    }
+    if (!next) {
+      // Nobody to look at: home, once, and look again at every step.
+      if (!round.waiting) {
+        round.waiting = true;
+        this.automatic.delete(id);
+        await entry.tracker.home();
+        this.deps.publish(this.view(entry.tracker.snapshot()));
+      }
+      return;
+    }
+    round.waiting = false;
+    round.current = { started: now };
+    await this.follow(id, { kind: next.kind, id: next.id }, "lookout");
+  }
+
+  private async lookoutStep(now: number): Promise<void> {
+    for (const id of this.entries.keys()) {
+      if (!this.lookingOut(id) || this.alerts.target(id) !== undefined)
+        continue;
+      let round = this.rounds.get(id);
+      if (!round) {
+        round = { queue: [] };
+        this.rounds.set(id, round);
+      }
+      const { current } = round;
+      if (current && this.automatic.get(id) === "lookout") {
+        const state = this.entry(id).tracker.snapshot().state;
+        if (state === "tracking" && current.arrived === undefined) {
+          current.arrived = now;
+        }
+        const failed = ["lost", "idle", "out-of-range", "error", "offline"];
+        const gone = failed.includes(state);
+        const slow =
+          current.arrived === undefined &&
+          now - current.started >= ACQUIRE_TIMEOUT_MS;
+        const done =
+          current.arrived !== undefined &&
+          now - current.arrived >=
+            this.deps.settings.lookoutDwellSeconds * 1000;
+        if (!gone && !slow && !done) continue;
+      }
+      await this.lookoutAdvance(id, round, now);
+    }
+  }
+
+  /** Switch the lookout round on or off; it replaces following the closest vessel. */
+  async setLookout(id: string, enabled: boolean): Promise<void> {
+    const { config, tracker } = this.entry(id);
+    config.lookout = enabled;
+    this.paused.delete(id);
+    this.rounds.delete(id);
+    if (enabled) {
+      config.followClosest = false;
+      this.followed.delete(id);
+    }
+    this.deps.saveFollow?.(config);
+    if (enabled) {
+      this.forget(id);
+      if (this.automatic.get(id) === "closest") this.automatic.delete(id);
+      if (this.alerts.target(id) === undefined)
+        await this.lookoutStep(this.now());
+    } else if (this.automatic.get(id) === "lookout") {
+      this.automatic.delete(id);
+      await tracker.stop();
+    }
+    this.deps.publish(this.view(tracker.snapshot()));
+  }
+
+  /** Go on to the next vessel of the round now, resuming a paused round. */
+  async lookoutNext(id: string): Promise<void> {
+    const { config, tracker } = this.entry(id);
+    this.ready(this.entry(id));
+    if (!config.lookout) throw new UnavailableError("the lookout round is off");
+    if (this.alerts.target(id) !== undefined) {
+      throw new UnavailableError("a collision alert has the camera");
+    }
+    this.paused.delete(id);
+    let round = this.rounds.get(id);
+    if (!round) {
+      round = { queue: [] };
+      this.rounds.set(id, round);
+    }
+    await this.lookoutAdvance(id, round, this.now());
+    this.deps.publish(this.view(tracker.snapshot()));
+  }
+
   /** Choose targets by itself once; startWatching() does this on a timer. */
   async poll(): Promise<void> {
     if (this.polling) return;
@@ -316,6 +479,7 @@ export class SessionManager {
     try {
       await this.alerts.step(this.now());
       await this.followClosest(this.now());
+      await this.lookoutStep(this.now());
       this.caption(this.now());
       this.photographAlerts(this.now());
     } finally {
@@ -469,7 +633,8 @@ export class SessionManager {
 
   private userTookOver(id: string): void {
     this.alerts.userTookOver(id);
-    if (this.entries.get(id)?.config.followClosest) this.paused.add(id);
+    const config = this.entries.get(id)?.config;
+    if (config?.followClosest || config?.lookout) this.paused.add(id);
   }
 
   private async begin(
