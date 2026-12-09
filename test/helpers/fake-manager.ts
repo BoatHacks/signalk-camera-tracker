@@ -6,6 +6,7 @@ import {
 import { offsetPosition } from "../../src/geometry/earth.js";
 import type { TrackerSnapshot } from "../../src/tracker/tracker.js";
 import type { PhraseLibrary } from "../../src/audio/phrases.js";
+import type { FragmentLibrary } from "../../src/audio/speech.js";
 import { FakeDriver } from "./fake-driver.js";
 import { fakeData, leaf, NOW } from "./fake-data.js";
 
@@ -58,6 +59,7 @@ export function makeManager(
     /** Cameras that have a speaker (default yes). */
     speakerModel?: boolean;
     phrases?: PhraseLibrary;
+    fragments?: FragmentLibrary;
     now?: () => number;
     onProblem?: (cameraId: string, message: string) => void;
   } = {},
@@ -126,6 +128,9 @@ export function makeManager(
     publish: (s) => published.push(s),
     now: over.now ?? (() => NOW),
     phrases: over.phrases ?? PHRASES,
+    fragments: over.fragments ?? {
+      audio: () => Promise.resolve(Buffer.alloc(100)),
+    },
     autoRun: false,
     ...(over.store && { store: over.store }),
     ...(over.captionStore && { captionStore: over.captionStore }),

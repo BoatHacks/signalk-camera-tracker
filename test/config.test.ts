@@ -110,6 +110,25 @@ describe("mergeSettings cameras", () => {
     });
   });
 
+  it("has spoken warnings off, and quiet hours that mean nothing by default", () => {
+    const { settings } = mergeSettings({ cameras: [valid] });
+    expect(settings.cameras[0]?.spokenWarnings).toBe(false);
+    expect(settings.speechQuietFromHour).toBe(0);
+    expect(settings.speechQuietToHour).toBe(0);
+    expect(
+      mergeSettings({ cameras: [{ ...valid, spokenWarnings: true }] }).settings
+        .cameras[0]?.spokenWarnings,
+    ).toBe(true);
+    const out = mergeSettings({
+      speechQuietFromHour: 30,
+      speechQuietToHour: -3,
+    }).settings;
+    expect(out).toMatchObject({
+      speechQuietFromHour: 23,
+      speechQuietToHour: 0,
+    });
+  });
+
   it("has the loudhailer off, and keeps the speaker volume within 1 to 100", () => {
     const one = (extra: object) =>
       mergeSettings({ cameras: [{ ...valid, ...extra }] }).settings.cameras[0]!;
