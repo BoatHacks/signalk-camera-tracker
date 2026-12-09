@@ -296,12 +296,14 @@ describe("webapp", () => {
     expect(box.checked).toBe(false);
   });
 
-  it("shows a button for each phrase, and plays the one tapped", async () => {
-    el("tab-manual").click();
+  it("has a tab of its own for the loudhailer, with a button for each phrase", async () => {
+    await vi.waitFor(() => expect(el("tab-loudhailer").hidden).toBe(false));
+    el("tab-loudhailer").click();
+    expect(el("panel-loudhailer").hidden).toBe(false);
+    expect(el("panel-manual").hidden).toBe(true);
     await vi.waitFor(() =>
       expect(document.querySelectorAll("#phrases button")).toHaveLength(2),
     );
-    expect(el("loudhailer").hidden).toBe(false);
     const first = document.querySelector<HTMLElement>("#phrases button")!;
     expect(first.textContent).toContain("First <b>phrase</b>.");
     expect(first.querySelector("b")).toBeNull();
@@ -320,9 +322,12 @@ describe("webapp", () => {
     await vi.waitFor(() => expect(sent("speak/stop")).toEqual([{}]));
     delete loudhailer.speaking;
     loudhailer.enabled = false;
-    await vi.waitFor(() => expect(el("loudhailer").hidden).toBe(true), {
+    // The tab goes, and the page moves on to another.
+    await vi.waitFor(() => expect(el("tab-loudhailer").hidden).toBe(true), {
       timeout: 3000,
     });
+    expect(el("panel-loudhailer").hidden).toBe(true);
+    expect(el("panel-targets").hidden).toBe(false);
     loudhailer.enabled = true;
   });
 
