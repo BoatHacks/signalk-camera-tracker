@@ -157,6 +157,15 @@ export function makeManager(
       status: { acknowledged: extra.acknowledged ?? false, silenced: false },
     });
   };
+  /** Own speed over ground (m/s) and `environment.mode`, as other sensors report. */
+  const own = (sog?: number, mode?: string) => {
+    const self = others["urn:mrn:imo:mmsi:111111111"] as {
+      navigation: Record<string, unknown>;
+      environment?: unknown;
+    };
+    if (sog !== undefined) self.navigation.speedOverGround = leaf(sog);
+    if (mode !== undefined) self.environment = { mode: leaf(mode) };
+  };
   const clear = (id: string) => {
     alerts[id] = leaf({ state: "normal" });
   };
@@ -177,6 +186,7 @@ export function makeManager(
     raise,
     clear,
     place,
+    own,
     renew,
   };
 }

@@ -110,6 +110,34 @@ describe("mergeSettings cameras", () => {
     });
   });
 
+  it("has the passage album off, with its settings within bounds", () => {
+    const { settings } = mergeSettings({ cameras: [valid] });
+    expect(settings.cameras[0]?.album).toBe(false);
+    expect(settings).toMatchObject({
+      albumIntervalMinutes: 15,
+      albumVesselMetres: 500,
+      albumVesselHours: 12,
+      albumUnderWayKnots: 1.5,
+    });
+    expect(
+      mergeSettings({ cameras: [{ ...valid, album: true }] }).settings
+        .cameras[0]?.album,
+    ).toBe(true);
+    expect(
+      mergeSettings({
+        albumIntervalMinutes: 5000,
+        albumVesselMetres: 99_999,
+        albumVesselHours: 0,
+        albumUnderWayKnots: -1,
+      }).settings,
+    ).toMatchObject({
+      albumIntervalMinutes: 1440,
+      albumVesselMetres: 5000,
+      albumVesselHours: 1,
+      albumUnderWayKnots: 0,
+    });
+  });
+
   it("has spoken warnings off, and quiet hours that mean nothing by default", () => {
     const { settings } = mergeSettings({ cameras: [valid] });
     expect(settings.cameras[0]?.spokenWarnings).toBe(false);
