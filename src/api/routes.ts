@@ -2,9 +2,11 @@ import { readFile } from "node:fs/promises";
 import { CameraError } from "../camera/driver.js";
 import { isRecord } from "../signalk.js";
 import {
+  NotFoundError,
   UnavailableError,
   type SessionManager,
 } from "../tracker/session-manager.js";
+import { ViewError } from "../views/store.js";
 import { parseTrackRequest } from "./requests.js";
 
 // REST routes under /plugins/signalk-camera-tracker/ (SPEC.md §6.1). Reading is
@@ -63,9 +65,13 @@ export function registerRoutes(
         const status =
           e instanceof CameraError
             ? 502
-            : e instanceof UnavailableError
-              ? 409
-              : 500;
+            : e instanceof NotFoundError
+              ? 404
+              : e instanceof UnavailableError
+                ? 409
+                : e instanceof ViewError
+                  ? 400
+                  : 500;
         res.status(status).json({
           message: status === 500 ? "unexpected error" : (e as Error).message,
         });
@@ -201,6 +207,40 @@ export function registerRoutes(
       }
       await m.jog(id, { pan, tilt });
       res.json(m.session(id));
+    }),
+  );
+  read.get(
+    "/cameras/:id/views",
+    forCamera(async (m, id, _req, res) => res.json(await m.views(id))),
+  );
+  write.post(
+    "/cameras/:id/views/:name/go",
+    forCamera(async (m, id, req, res) => {
+      await m.goToView(id, req.params.name ?? "");
+      res.json(m.session(id));
+    }),
+  );
+  // Saving and deleting change what is stored, so no access level: admin only.
+  router.post(
+    "/cameras/:id/views",
+    forCamera(async (m, id, req, res) => {
+      const name = isRecord(req.body) ? req.body.name : undefined;
+      if (typeof name !== "string") {
+        res.status(400).json({ message: "name is required" });
+        return;
+      }
+      await m.saveView(id, name);
+      res.json(await m.views(id));
+    }),
+  );
+  router.post(
+    "/cameras/:id/views/:name/delete",
+    forCamera(async (m, id, req, res) => {
+      if (!m.removeView(id, req.params.name ?? "")) {
+        res.status(404).json({ message: "no such view" });
+        return;
+      }
+      res.json(await m.views(id));
     }),
   );
   read.get(

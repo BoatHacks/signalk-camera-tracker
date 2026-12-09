@@ -17,6 +17,8 @@ import {
 import type { CameraConfig, Mounting, PluginSettings } from "../types.js";
 import { keyOf, nextClosest, type Followed } from "./closest.js";
 import { Tracker, type TrackerSnapshot } from "./tracker.js";
+import { builtInViews, type BuiltInView } from "../views/geometry.js";
+import { ViewStore, type ViewFile } from "../views/store.js";
 
 // Owns one driver and one tracker per configured camera, and remembers what is
 // being tracked when "resume tracking" is on (SPEC.md §8).
@@ -36,6 +38,8 @@ export interface SessionManagerDeps {
   software?: string;
   /** Where to note what a picture caption changed. */
   captionStore?: CaptionStore;
+  /** Where saved views are kept. */
+  viewStore?: ViewFile;
   settings: PluginSettings;
   data: DataApi;
   createDriver: (camera: CameraConfig) => CameraDriver;
@@ -73,6 +77,17 @@ const RESTART_REPORT_MS = 3000;
 
 /** A request that cannot be carried out in the current situation. */
 export class UnavailableError extends Error {}
+
+/** What a request names does not exist. */
+export class NotFoundError extends UnavailableError {}
+
+/** Default for the view buttons: degrees below horizontal. */
+const VIEW_DOWN_ANGLE = 20;
+
+export interface ViewList {
+  builtIn: { id: string; name: string; reachable: boolean }[];
+  saved: { name: string }[];
+}
 
 export interface Calibration extends PanZeroSolution {
   applied: boolean;
@@ -112,6 +127,7 @@ export class SessionManager {
 
   private readonly captions: Captions;
   readonly pictures: Pictures | undefined;
+  private readonly viewStore: ViewStore;
   /** Pictures of the alert a camera is on: how many, and when the first was. */
   private readonly shots = new Map<
     string,
@@ -124,6 +140,10 @@ export class SessionManager {
     this.now = deps.now ?? Date.now;
     this.targets = new TargetSource(data, settings);
     this.pose = new PoseSource(data, settings);
+    this.viewStore = new ViewStore(
+      deps.viewStore,
+      settings.cameras.map((c) => c.id),
+    );
     for (const config of settings.cameras) {
       const driver = deps.createDriver(config);
       const tracker = new Tracker({
@@ -484,6 +504,65 @@ export class SessionManager {
     if (entry.recalibrating) {
       throw new UnavailableError("the camera is recalibrating");
     }
+  }
+
+  private async directions(entry: Entry): Promise<BuiltInView[]> {
+    const { limits } = await entry.driver.caps();
+    return builtInViews(
+      entry.config.mounting,
+      limits,
+      entry.config.viewDownAngle ?? VIEW_DOWN_ANGLE,
+    );
+  }
+
+  /** The four directions, and the views saved for this camera. */
+  async views(id: string): Promise<ViewList> {
+    const entry = this.entry(id);
+    return {
+      builtIn: (await this.directions(entry)).map((v) => ({
+        id: v.id,
+        name: v.name,
+        reachable: v.reachable,
+      })),
+      saved: this.viewStore.list(id).map((v) => ({ name: v.name })),
+    };
+  }
+
+  /** Point the camera at a view. Ends tracking, like a manual move. */
+  async goToView(id: string, name: string): Promise<void> {
+    const entry = this.entry(id);
+    this.ready(entry);
+    const direction = (await this.directions(entry)).find(
+      (v) => v.id === name.toLowerCase(),
+    );
+    const view = direction ?? this.viewStore.get(id, name);
+    if (!view) throw new NotFoundError("no such view");
+    if (direction && !direction.reachable) {
+      throw new UnavailableError(
+        `${direction.name} is outside the camera's turning range`,
+      );
+    }
+    this.userTookOver(id);
+    if (entry.tracker.snapshot().state !== "idle") await this.stop(id);
+    this.endJog(entry);
+    await entry.driver.moveAbsolute({
+      pan: view.pan,
+      tilt: view.tilt,
+      zoom: view.zoom,
+    });
+    this.deps.publish(this.view(entry.tracker.snapshot()));
+  }
+
+  /** Keep where the camera points now under a name. */
+  async saveView(id: string, name: string): Promise<void> {
+    const { driver } = this.entry(id);
+    const { pan, tilt, zoom } = await driver.pose();
+    this.viewStore.save(id, name, { pan, tilt, zoom });
+  }
+
+  removeView(id: string, name: string): boolean {
+    this.entry(id);
+    return this.viewStore.remove(id, name);
   }
 
   async zoomInfo(id: string): Promise<ZoomInfo> {

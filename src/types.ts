@@ -63,6 +63,8 @@ export interface CameraConfig {
   siren?: boolean;
   /** Save pictures of a collision alert. */
   pictureAlerts?: boolean;
+  /** Degrees below horizontal for the view buttons (default 20). */
+  viewDownAngle?: number;
   /** Write what the camera is looking at onto its picture. */
   caption?: boolean;
   /** Corrects the camera's zoom reading; rising in both values. */

@@ -71,6 +71,10 @@ While a camera with the caption switched on is acquiring, tracking, out of range
 
 A picture is taken on request, or for a collision alert when the camera reaches the vessel and 30 s later (per camera, off). It is one JPEG with EXIF, including the lens where the model's datasheet is known; the EXIF comment holds, as ASCII JSON, the reason, camera pose, range and bearing, own `navigation` values and the target's details, shortened if it would not fit. The oldest are deleted beyond the size and age limits (2 GB, 90 days), except kept ones; nothing is saved with less than 500 MB free.
 
+### 3.7 Views
+
+The Manual tab offers **Ahead**, **Starboard**, **Astern** and **Port**: each points the camera in that direction from the boat's bow, at the widest zoom and angled down (per camera "view down angle", 20°, 0 to 90). They follow from the mounting alone (pan zero and direction, upright or inverted) and need no heading. A direction inside the camera's dead zone is shown disabled. **Saved views** (up to 20 per camera, names of 1 to 40 characters) keep a pan, tilt and zoom under a name; they are stored by the plugin, not as camera presets. Choosing a view ends tracking and counts as a command of the user. Saving and deleting need an administrator login; going to a view needs write access.
+
 ## 4. Data Model
 
 - **Camera config**: id, name, ONVIF address, credentials reference, profile token, mounting {antenna offsets x/y (m), height above waterline (m), pan-zero offset (deg), pan direction sign}, limits (read from camera or overridden), home preset token.
@@ -137,7 +141,7 @@ Global settings and their defaults (agreed 2026-12-07; all adjustable):
 | Resume tracking after restart | off                                                                                           |
 | Target list range             | 20 km; farther targets are not offered, but can still be tracked through the API              |
 
-Per camera "caption" (off) writes the caption of §3.5.
+Per camera "caption" (off) writes the caption of §3.5. Per camera "view down angle" (20°) is the tilt of the view buttons of §3.7.
 
 Collision alerts (off until switched on): per camera "track" and "siren"; globally the lowest level that triggers (`alarm`) and the siren duration (3 s, 1 to 10 s).
 

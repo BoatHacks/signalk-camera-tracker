@@ -69,7 +69,7 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /** Clamp a pan angle into the camera's range, which may have a dead zone. */
-function clampPan(
+export function clampPan(
   pan: number,
   limits: CameraLimits,
 ): { pan: number; clamped: number } {

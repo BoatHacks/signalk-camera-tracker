@@ -193,6 +193,7 @@ export default function plugin(app: App): Plugin {
         },
         store: fileStore(app, "sessions"),
         captionStore: fileStore(app, "captions"),
+        viewStore: fileStore(app, "views"),
         pictureDir: join(app.getDataDirPath(), "snapshots"),
         software: `${PLUGIN_ID} ${VERSION}`,
         saveMounting: (camera) =>

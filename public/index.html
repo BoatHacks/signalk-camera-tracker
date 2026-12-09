@@ -192,6 +192,9 @@
             data-write
             hidden
           >
+            <h2>Views</h2>
+            <div id="views" class="views"></div>
+            <h2>Move by hand</h2>
             <div class="pad">
               <button data-jog="up" aria-label="Tilt up">▲</button>
               <button data-jog="left" aria-label="Pan left">◀</button>
@@ -228,6 +231,18 @@
                 <button id="recalibrate">Recalibrate PTZ</button>
               </div>
             </div>
+            <h2>Saved views</h2>
+            <p class="note">
+              Point the camera by hand, then keep where it looks under a name.
+              Needs an administrator login.
+            </p>
+            <label class="field"
+              >Name <input type="text" id="viewname" maxlength="40"
+            /></label>
+            <div class="actions">
+              <button id="saveview">Save this view</button>
+            </div>
+            <ul id="savedviews"></ul>
             <h2>Calibrate the mounting</h2>
             <p class="note">
               Move the camera by hand until a charted mark is in the middle of

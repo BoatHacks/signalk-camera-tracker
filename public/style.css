@@ -550,6 +550,41 @@ li span {
 li button:active span {
   color: inherit;
 }
+.views {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-gap: 0.5rem;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+@media (min-width: 600px) {
+  .views {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.views button:disabled {
+  opacity: 0.4;
+}
+/* A saved view: its name, and a button that is not a list entry. */
+#savedviews li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.4rem;
+}
+#savedviews li span {
+  color: var(--text-main);
+  overflow-wrap: anywhere;
+}
+#savedviews li button {
+  flex-direction: row;
+  width: auto;
+  margin: 0 0 0 0.5rem;
+  border-color: var(--theme-color);
+  color: var(--theme-color);
+  text-transform: uppercase;
+  font-size: 0.8rem;
+}
 .pad {
   display: grid;
   grid-template-areas: ". up ." "left . right" ". down .";

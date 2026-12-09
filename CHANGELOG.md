@@ -17,6 +17,7 @@
 - The zoom slider zooms as you move it, shows the current zoom while automatic, and has a scale
 - "Recalibrate PTZ" under Setup restarts a Dahua camera's pan, tilt and zoom drive
 - The target list shows each vessel's speed
+- View buttons: Ahead, Starboard, Astern and Port, and views saved by name
 - The webapp says it is view-only, with a login link, instead of silently hiding controls
 - Webapp redesign: full-width live video that each screen can switch off, readout beside tabs for each way of steering, new top bar
 - Per-camera "always follow the closest vessel", in Plugin Config and the webapp

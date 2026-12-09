@@ -70,6 +70,8 @@ sensors.cameraTracker.<id>.home
 
 `kind` is `ais` (MMSI or vessel id), `fused` (a `targets.*` id) or `position` (`"position": { "latitude": …, "longitude": … }`). `zoom` is `"auto"` or 0 to 1.
 
+Routes for views: `GET /cameras/<id>/views`, `POST /cameras/<id>/views/<name>/go` (`ahead`, `starboard`, `astern`, `port` or a saved name), and, for administrators, `POST /cameras/<id>/views {name}` and `POST .../views/<name>/delete`.
+
 Routes for pictures: `POST /cameras/<id>/pictures`, `GET /pictures[?before=<id>]`, `GET /pictures/<date>/<name>`, `POST .../keep {keep}`, `POST .../delete`.
 
 Published paths: `sensors.cameraTracker.<id>.state | targetId | pan | tilt | zoom | bearing | range | collisionAlert` (angles in radians), and `notifications.sensors.cameraTracker.<id>` when a target is lost or out of reach or the camera fails.

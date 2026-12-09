@@ -65,8 +65,8 @@ describe("views", () => {
     expect((await again.manager.views("mast")).saved).toEqual([
       { name: "Dock" },
     ]);
-    expect(await again.manager.removeView("mast", "Dock")).toBe(true);
-    expect(await again.manager.removeView("mast", "Dock")).toBe(false);
+    expect(again.manager.removeView("mast", "Dock")).toBe(true);
+    expect(again.manager.removeView("mast", "Dock")).toBe(false);
     expect((await again.manager.views("mast")).saved).toEqual([]);
   });
 

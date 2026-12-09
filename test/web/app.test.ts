@@ -55,6 +55,20 @@ function reply(path: string, body: unknown): unknown {
       },
     ];
   }
+  if (
+    path === "/cameras/mast/views" ||
+    (path.startsWith("/cameras/mast/views/") && path.endsWith("/delete"))
+  ) {
+    return {
+      builtIn: [
+        { id: "ahead", name: "Ahead", reachable: true },
+        { id: "starboard", name: "Starboard", reachable: true },
+        { id: "astern", name: "Astern", reachable: true },
+        { id: "port", name: "Port", reachable: false },
+      ],
+      saved: [{ name: "Anchor <b>roller</b>" }],
+    };
+  }
   if (path.endsWith("track")) return { ...session, state: "acquiring" };
   return session;
 }
@@ -275,6 +289,59 @@ describe("webapp", () => {
     await vi.waitFor(() =>
       expect(el("pictures").querySelector("img")).toBeNull(),
     );
+  });
+
+  it("offers the four directions and the saved views on the Manual tab", async () => {
+    el("tab-manual").click();
+    await vi.waitFor(() =>
+      expect(el("views").querySelectorAll("button")).toHaveLength(5),
+    );
+    const buttons = Array.from(
+      el("views").querySelectorAll<HTMLButtonElement>("button"),
+    );
+    // Names are put in as text, and a direction out of reach cannot be chosen.
+    expect(buttons.map((b) => b.textContent)).toEqual([
+      "Ahead",
+      "Starboard",
+      "Astern",
+      "Port",
+      "Anchor <b>roller</b>",
+    ]);
+    expect(el("views").querySelector("b")).toBeNull();
+    expect(buttons.map((b) => b.disabled)).toEqual([
+      false,
+      false,
+      false,
+      true,
+      false,
+    ]);
+    buttons[1]!.click();
+    await vi.waitFor(() => expect(sent("views/starboard/go")).toEqual([{}]));
+    buttons[4]!.click();
+    const saved = encodeURIComponent("Anchor <b>roller</b>");
+    await vi.waitFor(() => expect(sent(`views/${saved}/go`)).toEqual([{}]));
+  });
+
+  it("saves a view under a name, and deletes one", async () => {
+    el("tab-setup").click();
+    await vi.waitFor(() =>
+      expect(el("savedviews").querySelector("button")).not.toBeNull(),
+    );
+    expect(el("savedviews").textContent).toContain("Anchor <b>roller</b>");
+    el<HTMLInputElement>("viewname").value = "  Dock ";
+    el("saveview").click();
+    await vi.waitFor(() => expect(sent("views")).toEqual([{ name: "Dock" }]));
+    await vi.waitFor(() =>
+      expect(el<HTMLInputElement>("viewname").value).toBe(""),
+    );
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
+    el("savedviews").querySelector("button")!.click();
+    expect(confirm).toHaveBeenCalled();
+    const saved = encodeURIComponent("Anchor <b>roller</b>");
+    expect(sent(`views/${saved}/delete`)).toEqual([]);
+    confirm.mockReturnValueOnce(true);
+    el("savedviews").querySelector("button")!.click();
+    await vi.waitFor(() => expect(sent(`views/${saved}/delete`)).toEqual([{}]));
   });
 
   it("stops and homes", async () => {

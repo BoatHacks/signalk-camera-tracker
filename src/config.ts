@@ -262,6 +262,9 @@ function parseCamera(
   if (finite(raw.hfovWide) && raw.hfovWide >= 10 && raw.hfovWide <= 170) {
     camera.hfovWide = raw.hfovWide;
   }
+  if (finite(raw.viewDownAngle)) {
+    camera.viewDownAngle = Math.min(90, Math.max(0, raw.viewDownAngle));
+  }
   const zoomCalibration = parseZoomCalibration(
     raw.zoomCalibration,
     `${label} "${id}"`,
@@ -428,6 +431,15 @@ export function buildSchema() {
               default: 60,
               minimum: 10,
               maximum: 170,
+            },
+            viewDownAngle: {
+              type: "number" as const,
+              title: "Down angle of the view buttons (deg below horizontal)",
+              description:
+                "How far the camera looks down when you choose Ahead, Starboard, Astern or Port. Steeper shows more of the deck and less of the horizon.",
+              default: 20,
+              minimum: 0,
+              maximum: 90,
             },
             zoomCalibration: {
               type: "array" as const,

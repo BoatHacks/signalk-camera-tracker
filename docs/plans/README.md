@@ -35,7 +35,7 @@ has to exist first. Anchor watch ([M22](m22-anchor-watch.md)) was dropped.
 | M15 | [Tap the chart to aim](m15-tap-to-aim.md)           |       |
 | M16 | ✅ [Caption on the picture](m16-picture-caption.md) |       |
 | M17 | [What am I looking at?](m17-in-view.md)             |       |
-| M18 | [View buttons](m18-view-buttons.md)                 |       |
+| M18 | ✅ [View buttons](m18-view-buttons.md)              |       |
 | M19 | [Lookout round](m19-lookout-round.md)               |       |
 | M20 | ✅ [Event snapshots](m20-event-snapshots.md)        |       |
 | M21 | [Passage album](m21-passage-album.md)               | M20   |

@@ -114,6 +114,8 @@ One `Tracker` per camera runs the state machine of SPEC §3: `idle → acquiring
 
 **Pictures** (`src/snapshots/`): `pictures` takes and tags one, `exif` writes the EXIF block, `details` builds its comment, `store` files them and enforces the limits. They live in `snapshots/` in the plugin's data directory.
 
+**Views** (`src/views/`): `geometry` computes the four directions from the mounting, `store` keeps saved views by name in `views.json` under the plugin's data directory. The session manager's `goToView` ends tracking and moves the camera to the pose.
+
 **Picture caption** (`src/caption/`): `compose` turns a session into lines of text; `captions` writes them through the driver's `caption` member without making the control loop wait, and stores what the driver needs to undo them.
 
 **Collision alerts** (`src/alerts/`): `alert-source` reads the notification tree; `alert-responder` decides, once a second, what each opted-in camera does and drives the session manager; `siren` gives every start its own end and retries the stop. The driver offers `hasSiren` and `siren` only where a camera model is known to have one.
@@ -224,6 +226,7 @@ signalk-camera-tracker/
 │   ├── alerts/               # collision alerts: source, responder, siren
 │   ├── caption/              # text written onto the camera's picture
 │   ├── snapshots/            # saved pictures: EXIF, details, store
+│   ├── views/                # ahead/astern/port/starboard and saved views
 │   ├── geometry/             # pure: angles, earth, aim, calibration
 │   ├── camera/               # driver interface, dahua, onvif, digest auth,
 │   │                         # SOAP, factory, zoom calibration

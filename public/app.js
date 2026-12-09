@@ -226,6 +226,56 @@ async function loadUnits() {
   speedUnits = speed && speed.displayUnits;
 }
 
+function viewButton(view) {
+  const button = document.createElement("button");
+  button.textContent = view.name;
+  button.setAttribute("data-write", "");
+  if (view.reachable === false) {
+    button.disabled = true;
+    button.title = "Outside the camera's turning range";
+  }
+  button.onclick = () =>
+    control(`Moving to ${view.name}…`, async () => {
+      // A direction goes by its id, a saved view by its name.
+      const key = encodeURIComponent(view.id || view.name);
+      show(await api(path(`views/${key}/go`), {}));
+    });
+  return button;
+}
+
+/** The four directions and the saved views, on the Manual and Setup tabs. */
+async function loadViews() {
+  const id = selected;
+  const list = await api(path("views"));
+  if (id !== selected) return;
+  const buttons = $("views");
+  buttons.textContent = "";
+  for (const v of list.builtIn) {
+    buttons.appendChild(viewButton(v));
+  }
+  for (const v of list.saved) buttons.appendChild(viewButton(v));
+  const kept = $("savedviews");
+  kept.textContent = "";
+  for (const v of list.saved) {
+    const item = document.createElement("li");
+    const name = document.createElement("span");
+    name.textContent = v.name;
+    const remove = document.createElement("button");
+    remove.textContent = "Delete";
+    remove.onclick = () => {
+      const again = "Tap again to delete";
+      if (!confirmed(remove, `Delete the view "${v.name}"?`, again)) return;
+      void attempt(async () => {
+        await api(path(`views/${encodeURIComponent(v.name)}/delete`), {});
+        await loadViews();
+      });
+    };
+    item.appendChild(name);
+    item.appendChild(remove);
+    kept.appendChild(item);
+  }
+}
+
 function select(id) {
   selected = id;
   try {
@@ -244,6 +294,7 @@ function select(id) {
   show(camera().session);
   void loadUnits();
   void loadZoom().catch(() => undefined);
+  void loadViews().catch(() => undefined);
 }
 
 async function loadCameras() {
@@ -420,6 +471,7 @@ function selectTab(name) {
   }
   if (name === "waypoints") showWaypoints();
   if (name === "pictures") void showPictures();
+  if (name === "manual" || name === "setup") void attempt(loadViews);
 }
 
 function showWaypoints() {
@@ -569,6 +621,18 @@ $("shoot").onclick = () =>
     if (!$("panel-pictures").hidden) await showPictures();
   });
 $("olderpictures").onclick = () => showPictures(true);
+$("saveview").onclick = () => {
+  const name = $("viewname").value.trim();
+  if (!name) {
+    say("Give the view a name.");
+    return;
+  }
+  void attempt(async () => {
+    await api(path("views"), { name });
+    $("viewname").value = "";
+    await loadViews();
+  });
+};
 $("followclosest").onchange = () => {
   const enabled = $("followclosest").checked;
   void control(enabled ? "Starting…" : "Stopping…", async () => {

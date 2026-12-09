@@ -30,10 +30,18 @@ SPEC §7, §8, §9.
 
 ## Implementation Steps
 
-- [ ] View geometry and storage, with tests
-- [ ] `GET/POST/DELETE /cameras/:id/views`, `POST /cameras/:id/views/:name/go`
-- [ ] Webapp buttons on the Manual tab
-- [ ] SPEC, README, CHANGELOG
+- [x] View geometry and storage, with tests
+- [x] `GET/POST /cameras/:id/views`, `POST /cameras/:id/views/:name/go|delete`
+- [x] Webapp buttons on the Manual tab
+- [x] SPEC, README, CHANGELOG
+
+## Built
+
+The router has no DELETE, so a view is deleted with `POST .../delete`, as pictures are.
+The down angle is a per-camera setting (20° by default). Saving and deleting are on the
+Setup tab and need an administrator login; the buttons that go to a view are on the
+Manual tab. Names of built-in directions cannot be used for saved views. Not checked on
+hardware: each direction with the camera mounted on the boat.
 
 ## Files to Create/Modify
 
