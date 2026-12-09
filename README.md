@@ -42,7 +42,7 @@ With this switched on (per camera, not together with following the closest vesse
 
 ## Loudhailer
 
-Per camera, off by default (**Loudhailer** in Plugin Config): buttons in the webapp's Manual tab play recorded phrases through the camera's speaker, for example "WARNING. Keep your distance." and "This situation is being recorded on video." Only Dahua cameras known to have a speaker. **Camera speaker volume** (1 to 100, default 30) is set on the camera before each phrase and is also the volume of its own warning sounds; a phrase from the masthead needs more than you would think. Routes: `GET /cameras/<id>/loudhailer`, `POST /cameras/<id>/speak {phrase}` and `POST /cameras/<id>/speak/stop`.
+Per camera, off by default (**Loudhailer** in Plugin Config): buttons in the webapp's Loudhailer tab play recorded phrases through the camera's speaker, for example "WARNING. Keep your distance." and "This situation is being recorded on video." Only Dahua cameras known to have a speaker. **Camera speaker volume** (1 to 100, default 30) is set on the camera before each phrase and is also the volume of its own warning sounds; a phrase from the masthead needs more than you would think. Routes: `GET /cameras/<id>/loudhailer`, `POST /cameras/<id>/speak {phrase}` and `POST /cameras/<id>/speak/stop`.
 
 The phrases are in `audio/`, made with `scripts/generate-audio.sh` (espeak-ng and ffmpeg); to change the wording or the voice, edit `audio/phrases.json` and run it.
 

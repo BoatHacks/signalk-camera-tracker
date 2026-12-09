@@ -297,6 +297,7 @@ function select(id) {
   void loadUnits();
   void loadZoom().catch(() => undefined);
   void loadViews().catch(() => undefined);
+  void loadLoudhailer().catch(() => undefined);
 }
 
 async function loadCameras() {
@@ -420,7 +421,8 @@ async function loadLoudhailer() {
   const id = selected;
   const found = await api(path("loudhailer"));
   if (id !== selected) return;
-  $("loudhailer").hidden = !found.enabled;
+  $("tab-loudhailer").hidden = !found.enabled;
+  if (!found.enabled && !$("panel-loudhailer").hidden) selectTab("targets");
   $("speakstop").hidden = !found.speaking;
   updateList(
     $("phrases"),
@@ -448,6 +450,7 @@ const TABS = [
   "position",
   "pictures",
   "manual",
+  "loudhailer",
   "setup",
 ];
 
@@ -542,7 +545,7 @@ function selectTab(name) {
   if (name === "waypoints") showWaypoints();
   if (name === "pictures") void showPictures();
   if (name === "manual" || name === "setup") void attempt(loadViews);
-  if (name === "manual") void attempt(loadLoudhailer);
+  if (name === "loudhailer") void attempt(loadLoudhailer);
 }
 
 function showWaypoints() {
@@ -784,7 +787,7 @@ void attempt(loadCameras).then(() => {
   });
   every(1500, async () => {
     // Shows what is playing, and ends the Stop button when it is over.
-    if (selected && !$("panel-manual").hidden) await loadLoudhailer();
+    if (selected && !$("panel-loudhailer").hidden) await loadLoudhailer();
   });
   every(1500, async () => {
     if (selected) await loadZoom();

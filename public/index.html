@@ -128,6 +128,16 @@
             </button>
             <button
               role="tab"
+              id="tab-loudhailer"
+              aria-controls="panel-loudhailer"
+              aria-selected="false"
+              data-write
+              hidden
+            >
+              Loudhailer
+            </button>
+            <button
+              role="tab"
               id="tab-setup"
               aria-controls="panel-setup"
               aria-selected="false"
@@ -200,6 +210,21 @@
           </div>
 
           <div
+            id="panel-loudhailer"
+            role="tabpanel"
+            aria-labelledby="tab-loudhailer"
+            data-write
+            hidden
+          >
+            <p class="note">
+              Plays through the camera's speaker. One phrase at a time.
+            </p>
+            <ul id="phrases"></ul>
+            <div class="actions">
+              <button id="speakstop" hidden data-write>Stop</button>
+            </div>
+          </div>
+          <div
             id="panel-manual"
             role="tabpanel"
             aria-labelledby="tab-manual"
@@ -208,16 +233,6 @@
           >
             <h2>Views</h2>
             <div id="views" class="views"></div>
-            <div id="loudhailer" hidden>
-              <h2>Loudhailer</h2>
-              <p class="note">
-                Plays through the camera's speaker. One phrase at a time.
-              </p>
-              <ul id="phrases"></ul>
-              <div class="actions">
-                <button id="speakstop" hidden data-write>Stop</button>
-              </div>
-            </div>
             <h2>Move by hand</h2>
             <div class="pad">
               <button data-jog="up" aria-label="Tilt up">▲</button>

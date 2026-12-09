@@ -89,7 +89,7 @@ A per-camera switch (Plugin Config, off by default) that needs collision-alert t
 
 ### 3.9 Loudhailer
 
-A per-camera switch (Plugin Config, off by default) puts buttons for ten recorded English phrases in the webapp's Manual tab, for cameras with a speaker (Dahua, known models). The phrases are worded after the IMO Standard Marine Communication Phrases, for example "WARNING. Keep clear of this vessel." They are rendered with a speech synthesiser at build time and shipped as audio; nothing is synthesised at run time. A phrase is sent over the camera's talk stream at the volume set for the camera (1 to 100, default 30), which the plugin sets on the camera first. One phrase plays at a time per camera, with a pause of a second after it; **Stop** ends it. Needs read-write access.
+A per-camera switch (Plugin Config, off by default) puts buttons for ten recorded English phrases in the webapp's Loudhailer tab, for cameras with a speaker (Dahua, known models). The phrases are worded after the IMO Standard Marine Communication Phrases, for example "WARNING. Keep clear of this vessel." They are rendered with a speech synthesiser at build time and shipped as audio; nothing is synthesised at run time. A phrase is sent over the camera's talk stream at the volume set for the camera (1 to 100, default 30), which the plugin sets on the camera first. One phrase plays at a time per camera, with a pause of a second after it; **Stop** ends it. Needs read-write access.
 
 ## 4. Data Model
 
