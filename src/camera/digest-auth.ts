@@ -42,10 +42,13 @@ function parseChallenge(header: string | null): Challenge | undefined {
   return challenge;
 }
 
+/**
+ * Every request answers a challenge of its own, which costs a round trip.
+ * Sharing a nonce between requests made at the same time got about 7 % of them
+ * refused as "rejected the credentials" (DH-SD3C405DB, four to eight at a
+ * time); with a challenge each there were none.
+ */
 export class DigestClient {
-  private challenge: Challenge | undefined;
-  private nc = 0;
-
   constructor(
     private readonly baseUrl: string,
     private readonly user: string,
@@ -53,10 +56,8 @@ export class DigestClient {
     private readonly timeoutMs = 4000,
   ) {}
 
-  private authorization(method: string, uri: string): string {
-    const c = this.challenge!;
-    this.nc += 1;
-    const nc = this.nc.toString(16).padStart(8, "0");
+  private authorization(c: Challenge, method: string, uri: string): string {
+    const nc = "00000001";
     const cnonce = randomBytes(8).toString("hex");
     const ha1 = md5(`${this.user}:${c.realm}:${this.password}`);
     const ha2 = md5(`${method}:${uri}`);
@@ -87,10 +88,12 @@ export class DigestClient {
     const uri = url.pathname + url.search;
     const method = init.method ?? "GET";
 
+    let challenge: Challenge | undefined;
     for (let attempt = 0; attempt < 2; attempt++) {
       const headers: Record<string, string> = { ...init.headers };
-      if (this.challenge)
-        headers.Authorization = this.authorization(method, uri);
+      if (challenge) {
+        headers.Authorization = this.authorization(challenge, method, uri);
+      }
       let res: Response;
       let body: Buffer;
       try {
@@ -117,8 +120,7 @@ export class DigestClient {
         if (!fresh || attempt === 1) {
           throw new CameraError("auth", "camera rejected the credentials");
         }
-        this.challenge = fresh;
-        this.nc = 0;
+        challenge = fresh;
         continue;
       }
       return {

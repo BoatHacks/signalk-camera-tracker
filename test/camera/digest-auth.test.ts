@@ -24,12 +24,12 @@ describe("DigestClient", () => {
     expect(fake.challenges()).toBe(1);
   });
 
-  it("reuses the nonce for later requests instead of re-challenging", async () => {
+  it("asks for a new challenge with every request", async () => {
     const c = client();
     await c.request("/cgi-bin/ptz.cgi?action=getStatus&channel=1");
     await c.request("/cgi-bin/ptz.cgi?action=getStatus&channel=1");
     await c.request("/cgi-bin/ptz.cgi?action=getStatus&channel=1");
-    expect(fake.challenges()).toBe(1);
+    expect(fake.challenges()).toBe(3);
     expect(fake.requests).toHaveLength(3);
   });
 

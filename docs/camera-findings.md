@@ -6,6 +6,15 @@ distant objects, before relying on them.
 
 All `/cgi-bin` calls use HTTP digest auth. No credentials or addresses belong in this file.
 
+### Digest nonce shared between concurrent requests
+
+Reusing one challenge (nonce and counter) for requests made at the same time got some of
+them refused with a 401, which the plugin reported as "camera rejected the credentials"
+(measured 2026-12-09 on the DH-SD3C405DB: none with one request at a time, about 7 % of
+requests with four to eight at once, over 20 s runs of getStatus). Giving each request its
+own challenge, a second round trip, gave none in about 950 requests at one to twelve at
+once, and no lower throughput. The plugin now does that.
+
 ## What matters most for tracking
 
 ### The reported zoom is not the magnification
