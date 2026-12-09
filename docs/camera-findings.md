@@ -175,6 +175,7 @@ from a few metres:
 - Frames paced exactly in real time: the tone was interrupted. Sending four frames
   (320 ms) ahead of real time fixed it.
 - Volume 30, -12 dB or -6 dB: clear but very quiet. Volume 50, -6 dB: good for a test.
+- The home camera was left at volume 50 afterwards (it was 10 before).
 - On the mast it will have to be louder than volume 50 at -6 dB; how much is still
   unknown.
 
