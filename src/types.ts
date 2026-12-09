@@ -69,6 +69,8 @@ export interface CameraConfig {
   viewDownAngle?: number;
   /** The loudhailer: recorded phrases through the camera's speaker. */
   loudhailer?: boolean;
+  /** The passage album: pictures every so often and of vessels passing close. */
+  album?: boolean;
   /** Say collision alerts aloud through the speaker. */
   spokenWarnings?: boolean;
   /** Camera volume for the loudhailer, 1 to 100. */
@@ -107,6 +109,14 @@ export interface PluginSettings {
   speechQuietFromHour: number;
   /** ...until this one; equal hours mean no quiet hours. */
   speechQuietToHour: number;
+  /** Minutes between the album's pictures under way; 0 = none. */
+  albumIntervalMinutes: number;
+  /** The album takes a picture of each vessel closer than this, metres; 0 = none. */
+  albumVesselMetres: number;
+  /** ...but each vessel once in this many hours. */
+  albumVesselHours: number;
+  /** Under way means faster than this, knots. */
+  albumUnderWayKnots: number;
   resumeTracking: boolean;
   /** Lowest collision-alert level that cameras respond to. */
   alertLevel: "alert" | "warn" | "alarm";

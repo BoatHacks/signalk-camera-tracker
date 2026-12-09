@@ -28,10 +28,17 @@ SPEC §5, §8. Needs [M20](m20-event-snapshots.md).
 
 ## Implementation Steps
 
-- [ ] Scheduler with tests
-- [ ] Settings
-- [ ] Day grouping in the Pictures tab
-- [ ] SPEC, README, CHANGELOG
+- [x] Scheduler with tests
+- [x] Settings
+- [x] Day grouping in the Pictures tab
+- [x] SPEC, README, CHANGELOG
+
+## Built
+
+The first interval picture is taken as soon as the boat is under way, then every
+interval. Vessel pictures are not limited to under way (a boat passing a mooring counts).
+A vessel the camera does not reach within 30 s counts as taken. What was taken when is
+kept in memory only. Not checked: a day of real traffic, to see the volume.
 
 ## Files to Create/Modify
 

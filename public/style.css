@@ -676,3 +676,10 @@ li button:active span {
   text-align: left;
   margin-bottom: 4px;
 }
+
+#pictures li.day {
+  font-weight: 600;
+  padding: 0.6rem 0 0.2rem;
+  border-bottom: 1px solid currentColor;
+  list-style: none;
+}

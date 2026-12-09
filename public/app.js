@@ -505,7 +505,17 @@ function pictureRow(picture) {
     if (!confirmed(remove, "Delete this picture?", again)) return;
     void attempt(async () => {
       await api(`/pictures/${picture.id}/delete`, {});
+      // A day with no picture left loses its heading.
+      const before = item.previousElementSibling;
+      const after = item.nextElementSibling;
       item.remove();
+      if (
+        before &&
+        before.classList.contains("day") &&
+        !(after && !after.classList.contains("day"))
+      ) {
+        before.remove();
+      }
     });
   });
   actions.appendChild(keep);
@@ -519,6 +529,16 @@ function pictureRow(picture) {
 }
 
 let oldestPicture;
+/** The day of the last picture listed, to start a new heading on a new day. */
+let lastDay;
+
+function dayHeading(takenAt) {
+  const item = document.createElement("li");
+  item.className = "day";
+  item.setAttribute("role", "presentation");
+  item.textContent = formatDate(Date.parse(takenAt), clockOffset);
+  return item;
+}
 
 /** The newest pictures, or with `more` the next older ones below them. */
 function showPictures(more) {
@@ -528,8 +548,18 @@ function showPictures(more) {
       before ? `/pictures?before=${encodeURIComponent(before)}` : "/pictures",
     );
     const list = $("pictures");
-    if (!before) list.textContent = "";
-    for (const picture of page) list.appendChild(pictureRow(picture));
+    if (!before) {
+      list.textContent = "";
+      lastDay = undefined;
+    }
+    for (const picture of page) {
+      if (picture.takenAt) {
+        const day = formatDate(Date.parse(picture.takenAt), clockOffset);
+        if (day !== lastDay) list.appendChild(dayHeading(picture.takenAt));
+        lastDay = day;
+      }
+      list.appendChild(pictureRow(picture));
+    }
     if (page.length) oldestPicture = page[page.length - 1].id;
     $("olderpictures").hidden = page.length < PAGE;
     $("nopictures").hidden = list.children.length > 0;

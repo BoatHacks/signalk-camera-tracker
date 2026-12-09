@@ -23,6 +23,10 @@ export const SCHEMA_DEFAULTS: PluginSettings = {
   headingStaleSeconds: 5,
   attitudeStaleSeconds: 3,
   targetListRangeMetres: 20_000,
+  albumIntervalMinutes: 15,
+  albumVesselMetres: 500,
+  albumVesselHours: 12,
+  albumUnderWayKnots: 1.5,
   speechQuietFromHour: 0,
   speechQuietToHour: 0,
   lookoutRangeMetres: 5556,
@@ -99,6 +103,26 @@ const RANGES: Record<NumericKey, { min: number; max: number; title: string }> =
       min: 500,
       max: 200_000,
       title: "List targets within this range (m)",
+    },
+    albumIntervalMinutes: {
+      min: 0,
+      max: 1440,
+      title: "Passage album: minutes between pictures under way (0 = none)",
+    },
+    albumVesselMetres: {
+      min: 0,
+      max: 5000,
+      title: "Passage album: picture of each vessel closer than (m, 0 = none)",
+    },
+    albumVesselHours: {
+      min: 1,
+      max: 168,
+      title: "Passage album: each vessel once in (hours)",
+    },
+    albumUnderWayKnots: {
+      min: 0,
+      max: 20,
+      title: "Passage album: under way means faster than (knots)",
     },
     speechQuietFromHour: {
       min: 0,
@@ -279,6 +303,7 @@ function parseCamera(
     mounting: parseMounting(raw.mounting),
     followClosest: raw.followClosest === true && raw.lookout !== true,
     lookout: raw.lookout === true,
+    album: raw.album === true,
     loudhailer: raw.loudhailer === true,
     spokenWarnings: raw.spokenWarnings === true,
     speakerVolume: finite(raw.speakerVolume)
@@ -474,6 +499,13 @@ export function buildSchema() {
               default: 60,
               minimum: 10,
               maximum: 170,
+            },
+            album: {
+              type: "boolean" as const,
+              title: "Passage album",
+              description:
+                "A picture every so often while under way, and one of each vessel that comes close (the camera aims at it when idle). Never in the dark, and never interrupts you or a collision alert. Off by default; see the passage album settings.",
+              default: false,
             },
             loudhailer: {
               type: "boolean" as const,

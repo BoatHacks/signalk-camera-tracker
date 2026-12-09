@@ -7,7 +7,7 @@ import { parseTrackRequest } from "../api/requests.js";
 import type { CameraDriver } from "../camera/driver.js";
 import { solvePanZero, type PanZeroSolution } from "../geometry/calibration.js";
 import { PoseSource } from "../pose/pose-source.js";
-import { isRecord, type DataApi } from "../signalk.js";
+import { isRecord, numberLeaf, readLeaf, type DataApi } from "../signalk.js";
 import {
   TargetSource,
   type Candidate,
@@ -156,6 +156,10 @@ interface Round {
   waiting?: boolean;
 }
 
+/** The album gives up on a vessel the camera has not reached by then. */
+const ALBUM_ARRIVE_MS = 30_000;
+const KNOT = 1852 / 3600;
+
 /** A pause between two phrases of the loudhailer. */
 const SPEAK_GAP_MS = 1000;
 
@@ -178,7 +182,7 @@ export class SessionManager {
   /** Cameras whose target the plugin chose, and why. */
   private readonly automatic = new Map<
     string,
-    "alert" | "closest" | "lookout"
+    "alert" | "closest" | "lookout" | "album"
   >();
   /** Each lookout camera's round: who is still to be visited, and who now. */
   private readonly rounds = new Map<string, Round>();
@@ -294,7 +298,7 @@ export class SessionManager {
   private async follow(
     id: string,
     ref: TargetRef,
-    why: "alert" | "closest" | "lookout",
+    why: "alert" | "closest" | "lookout" | "album",
   ): Promise<void> {
     const entry = this.entries.get(id);
     if (!entry) return;
@@ -614,6 +618,132 @@ export class SessionManager {
     this.deps.publish(this.view(tracker.snapshot()));
   }
 
+  private readonly albums = new Map<
+    string,
+    { intervalAt?: number; vessel?: { since: number } }
+  >();
+  /** When each vessel was last photographed, by camera and vessel. */
+  private readonly photographed = new Map<string, number>();
+
+  private underWay(): boolean {
+    const sog = numberLeaf(
+      this.deps.data.getSelfPath("navigation.speedOverGround"),
+    );
+    return (
+      sog !== undefined &&
+      sog.value > this.deps.settings.albumUnderWayKnots * KNOT
+    );
+  }
+
+  private isNight(): boolean {
+    const mode = readLeaf(this.deps.data.getSelfPath("environment.mode"));
+    return mode?.value === "night";
+  }
+
+  private async albumShot(id: string, reason: string): Promise<void> {
+    try {
+      await this.takePicture(id, reason);
+    } catch (e) {
+      this.deps.onProblem?.(
+        id,
+        `picture: ${e instanceof Error ? e.message : "failed"}`,
+      );
+    }
+  }
+
+  /** The passage album (docs/plans/m21-passage-album.md). */
+  private async albumStep(now: number): Promise<void> {
+    if (!this.pictures) return;
+    const s = this.deps.settings;
+    for (const [id, { config, tracker }] of this.entries) {
+      if (!config.album) continue;
+      let album = this.albums.get(id);
+      if (!album) {
+        album = {};
+        this.albums.set(id, album);
+      }
+      // A vessel being photographed: wait for the camera, take it, go home.
+      if (album.vessel) {
+        const snapshot = tracker.snapshot();
+        if (this.automatic.get(id) !== "album") {
+          delete album.vessel; // the user or a collision alert took the camera
+        } else if (
+          snapshot.state === "tracking" ||
+          now - album.vessel.since >= ALBUM_ARRIVE_MS
+        ) {
+          if (snapshot.state === "tracking") {
+            await this.albumShot(id, "passage vessel");
+          }
+          delete album.vessel;
+          await this.release(id);
+        }
+        continue;
+      }
+      if (this.isNight()) continue;
+      if (
+        s.albumIntervalMinutes > 0 &&
+        this.underWay() &&
+        (album.intervalAt === undefined ||
+          now - album.intervalAt >= s.albumIntervalMinutes * 60_000)
+      ) {
+        album.intervalAt = now;
+        const taken = this.albumShot(id, "passage interval");
+        this.shooting = Promise.all([this.shooting, taken]);
+      }
+      if (s.albumVesselMetres > 0) await this.albumVessel(id, album, now);
+    }
+  }
+
+  private async albumVessel(
+    id: string,
+    album: { vessel?: { since: number } },
+    now: number,
+  ): Promise<void> {
+    const { config, tracker } = this.entry(id);
+    const { settings } = this.deps;
+    const fresh = (c: Candidate) => {
+      const at = this.photographed.get(`${id}:${c.kind}:${c.id}`);
+      return (
+        at === undefined || now - at >= settings.albumVesselHours * 3_600_000
+      );
+    };
+    for (const [key, at] of this.photographed) {
+      if (now - at >= settings.albumVesselHours * 3_600_000) {
+        this.photographed.delete(key);
+      }
+    }
+    const near = this.targets
+      .listCandidates(now)
+      .filter(
+        (c) =>
+          (c.kind === "ais" || c.kind === "fused") &&
+          c.range <= settings.albumVesselMetres &&
+          fresh(c),
+      )
+      .sort((a, b) => a.range - b.range);
+    const snapshot = tracker.snapshot();
+    // A camera following the closest vessel is already looking at one.
+    if (this.automatic.get(id) === "closest" && snapshot.state === "tracking") {
+      const looked = near.find((c) => c.id === snapshot.target?.id);
+      if (looked) {
+        this.photographed.set(`${id}:${looked.kind}:${looked.id}`, now);
+        await this.albumShot(id, "passage vessel");
+      }
+      return;
+    }
+    const idle =
+      snapshot.state === "idle" &&
+      !this.automatic.has(id) &&
+      !this.following(id) &&
+      !this.lookingOut(id) &&
+      this.alerts.target(id) === undefined;
+    const next = near[0];
+    if (!idle || !next || !config.album) return;
+    this.photographed.set(`${id}:${next.kind}:${next.id}`, now);
+    album.vessel = { since: now };
+    await this.follow(id, { kind: next.kind, id: next.id }, "album");
+  }
+
   /** Choose targets by itself once; startWatching() does this on a timer. */
   async poll(): Promise<void> {
     if (this.polling) return;
@@ -622,6 +752,7 @@ export class SessionManager {
       await this.alerts.step(this.now());
       await this.followClosest(this.now());
       await this.lookoutStep(this.now());
+      await this.albumStep(this.now());
       this.caption(this.now());
       this.photographAlerts(this.now());
     } finally {

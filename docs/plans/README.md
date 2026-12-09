@@ -39,7 +39,7 @@ has to exist first. Anchor watch ([M22](m22-anchor-watch.md)) and tap the chart 
 | M18 | ✅ [View buttons](m18-view-buttons.md)              |       |
 | M19 | ✅ [Lookout round](m19-lookout-round.md)            |       |
 | M20 | ✅ [Event snapshots](m20-event-snapshots.md)        |       |
-| M21 | [Passage album](m21-passage-album.md)               | M20   |
+| M21 | ✅ [Passage album](m21-passage-album.md)            | M20   |
 | M23 | [Neighbour check](m23-neighbour-check.md)           | M20   |
 | M24 | ✅ [Spoken warnings](m24-spoken-warnings.md)        |       |
 | M25 | ✅ [Loudhailer](m25-loudhailer.md)                  | M24   |
