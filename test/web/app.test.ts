@@ -420,6 +420,11 @@ describe("webapp", () => {
     await vi.waitFor(() => expect(sent("recalibrate")).toEqual([{}]));
   });
 
+  it("starts a panorama round", async () => {
+    el("panorama").click();
+    await vi.waitFor(() => expect(sent("panorama")).toEqual([{}]));
+  });
+
   it("takes a picture and lists them, with keep and delete", async () => {
     el("shoot").click();
     await vi.waitFor(() => expect(sent("pictures")).toHaveLength(1));

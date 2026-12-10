@@ -16,13 +16,14 @@ const MINUTE = 60;
 function setup(
   mast: Record<string, unknown> = { panorama: true },
   settings: Record<string, unknown> = {},
+  withPictures = true,
 ) {
   let now = NOW;
   const made = makeManager({
     mast,
     settings,
     now: () => now,
-    pictureDir: dir,
+    ...(withPictures && { pictureDir: dir }),
   });
   made.anchor("state");
   made.own(0.1, "day", 0);
@@ -180,5 +181,52 @@ describe("panorama mode", () => {
     expect((await t.list()).length).toBeLessThan(6);
     expect(count).toBeLessThan(6);
     expect(t.driver.commands).not.toContain("preset:3");
+  });
+
+  describe("one round on request", () => {
+    it("runs at once, with the switch off, away from the anchor and at night", async () => {
+      const t = setup({});
+      t.anchor("off");
+      t.own(0.1, "night", 0);
+      await t.manager.panoramaNow("mast");
+      expect(t.session().panorama).toBe(true);
+      await t.manager.settled();
+      expect(await t.reasons()).toEqual(ROUND);
+      expect(t.driver.commands).toContain("preset:3");
+      expect(t.session().panorama).toBeUndefined();
+    });
+
+    it("waits one interval before the timer starts a round of its own", async () => {
+      const t = setup();
+      await t.manager.panoramaNow("mast");
+      await t.manager.settled();
+      await t.after(30 * MINUTE);
+      expect(await t.list()).toHaveLength(6);
+      await t.after(30 * MINUTE);
+      expect(await t.list()).toHaveLength(12);
+    });
+
+    it("refuses a camera that is busy, and a round already going", async () => {
+      const t = setup({});
+      await t.manager.track("mast", { kind: "ais", id: SHIP });
+      await expect(t.manager.panoramaNow("mast")).rejects.toThrow(/busy|free/);
+      await t.manager.stop("mast");
+      await t.manager.panoramaNow("mast");
+      await expect(t.manager.panoramaNow("mast")).rejects.toThrow(/busy|free/);
+      await t.manager.settled();
+    });
+
+    it("refuses when there is nowhere to keep pictures", async () => {
+      const t = setup({}, {}, false);
+      await expect(t.manager.panoramaNow("mast")).rejects.toThrow(/pictures/);
+    });
+
+    it("ends when the user takes the camera", async () => {
+      const t = setup({});
+      await t.manager.panoramaNow("mast");
+      await t.manager.stop("mast");
+      await t.manager.settled();
+      expect((await t.list()).length).toBeLessThan(6);
+    });
   });
 });

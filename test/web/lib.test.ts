@@ -160,6 +160,10 @@ describe("console helpers", () => {
 });
 
 describe("stateText", () => {
+  it("says so during a panorama round", () => {
+    expect(stateText({ state: "idle", panorama: true })).toBe("panorama round");
+  });
+
   it("says when a collision alert drives the camera", () => {
     expect(stateText({ state: "tracking", collisionAlert: true })).toBe(
       "COLLISION ALERT: tracking",
