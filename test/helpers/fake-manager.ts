@@ -56,6 +56,8 @@ export function makeManager(
     mast?: Record<string, unknown>;
     settings?: Record<string, unknown>;
     sirenModel?: boolean;
+    /** Cameras with a white light (default yes). */
+    lightModel?: boolean;
     /** Cameras that have a speaker (default yes). */
     speakerModel?: boolean;
     phrases?: PhraseLibrary;
@@ -66,11 +68,12 @@ export function makeManager(
 ) {
   const ship = offsetPosition(OWN, 0, 1000);
   const alerts: Record<string, unknown> = {};
+  const mobs: Record<string, unknown> = {};
   const others: Record<string, unknown> = {};
   const data = fakeData({
     vessels: Object.assign(others, {
       "urn:mrn:imo:mmsi:111111111": {
-        notifications: { navigation: { closestApproach: alerts } },
+        notifications: { navigation: { closestApproach: alerts }, mob: mobs },
         navigation: {
           position: leaf({ latitude: OWN.lat, longitude: OWN.lon }),
           headingTrue: leaf(0),
@@ -121,6 +124,7 @@ export function makeManager(
     createDriver: (c) => {
       const d = new FakeDriver();
       d.sirenModel = over.sirenModel ?? true;
+      d.lightModel = over.lightModel ?? true;
       d.speakerModel = over.speakerModel ?? true;
       drivers.set(c.id, d);
       return d;
@@ -166,6 +170,19 @@ export function makeManager(
     if (sog !== undefined) self.navigation.speedOverGround = leaf(sog);
     if (mode !== undefined) self.environment = { mode: leaf(mode) };
   };
+  /** Raise a man-overboard alarm, this far east of own ship (or without a position). */
+  const raiseMob = (id = "mob-1", eastMetres?: number, state = "emergency") => {
+    const at =
+      eastMetres === undefined ? undefined : offsetPosition(OWN, 0, eastMetres);
+    mobs[id] = leaf({
+      state,
+      message: "Man overboard",
+      ...(at && { position: { latitude: at.lat, longitude: at.lon } }),
+    });
+  };
+  const clearMob = (id = "mob-1") => {
+    mobs[id] = leaf({ state: "normal" });
+  };
   const clear = (id: string) => {
     alerts[id] = leaf({ state: "normal" });
   };
@@ -191,6 +208,8 @@ export function makeManager(
     saved,
     lookoutSaved,
     raise,
+    raiseMob,
+    clearMob,
     clear,
     place,
     own,

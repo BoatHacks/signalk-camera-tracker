@@ -59,6 +59,14 @@ export class FakeDriver implements CameraDriver {
     this.memos.push(memo);
     return Promise.resolve(memo);
   }
+  lightModel = false;
+  hasLight() {
+    return Promise.resolve(this.lightModel);
+  }
+  light(on: boolean) {
+    this.commands.push(on ? "light:on" : "light:off");
+    return Promise.resolve();
+  }
   speakerModel = false;
   hasSpeaker() {
     return Promise.resolve(this.speakerModel);

@@ -290,3 +290,24 @@ describe("loudhailer routes", () => {
     ).toBe(200);
   });
 });
+
+describe("man-overboard routes", () => {
+  it("are for read-write users", () => {
+    const { access } = setup();
+    expect(access.get("POST /cameras/:id/mob/resume")).toBe("readwrite");
+    expect(access.get("POST /cameras/:id/light")).toBe("readwrite");
+  });
+
+  it("answer 409 without an alarm and 400 for a bad light request", async () => {
+    const { call } = setup();
+    expect(
+      (await call("POST /cameras/:id/mob/resume", "mast", {})).status,
+    ).toBe(409);
+    expect(
+      (await call("POST /cameras/:id/light", "mast", { on: "yes" })).status,
+    ).toBe(400);
+    expect(
+      (await call("POST /cameras/:id/light", "mast", { on: true })).status,
+    ).toBe(409);
+  });
+});

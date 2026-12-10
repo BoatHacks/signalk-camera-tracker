@@ -334,6 +334,33 @@ describe("webapp", () => {
     loudhailer.enabled = true;
   });
 
+  it("shows the alarm, a way back to it and the light during a man-overboard alarm", async () => {
+    const live = session as Record<string, unknown>;
+    expect(el("mobbar").hidden).toBe(true);
+    Object.assign(live, { mob: true, lightable: true });
+    await vi.waitFor(() => expect(el("mobbar").hidden).toBe(false), {
+      timeout: 3000,
+    });
+    expect(el("mobbar").textContent).toMatch(/overboard/i);
+    expect(el("mobresume").hidden).toBe(true);
+    expect(el("light").hidden).toBe(false);
+    expect(el("light").textContent).toBe("Light on");
+    el("light").click();
+    await vi.waitFor(() => expect(sent("light")).toEqual([{ on: true }]));
+    Object.assign(live, { mob: undefined, mobPaused: true, lit: true });
+    await vi.waitFor(() => expect(el("mobresume").hidden).toBe(false), {
+      timeout: 3000,
+    });
+    expect(el("light").textContent).toBe("Light off");
+    el("mobresume").click();
+    await vi.waitFor(() => expect(sent("mob/resume")).toEqual([{}]));
+    for (const key of ["mob", "mobPaused", "lit", "lightable"])
+      delete live[key];
+    await vi.waitFor(() => expect(el("mobbar").hidden).toBe(true), {
+      timeout: 3000,
+    });
+  });
+
   it("shows one group of controls at a time", () => {
     const shown = () =>
       Array.from(document.querySelectorAll<HTMLElement>("[role=tabpanel]"))

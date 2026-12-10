@@ -110,6 +110,13 @@ describe("mergeSettings cameras", () => {
     });
   });
 
+  it("has man-overboard tracking off by default", () => {
+    const one = (extra: object) =>
+      mergeSettings({ cameras: [{ ...valid, ...extra }] }).settings.cameras[0]!;
+    expect(one({}).trackMob).toBe(false);
+    expect(one({ trackMob: true }).trackMob).toBe(true);
+  });
+
   it("has the passage album off, with its settings within bounds", () => {
     const { settings } = mergeSettings({ cameras: [valid] });
     expect(settings.cameras[0]?.album).toBe(false);
