@@ -162,13 +162,16 @@ export function makeManager(
     });
   };
   /** Own speed over ground (m/s) and `environment.mode`, as other sensors report. */
-  const own = (sog?: number, mode?: string) => {
+  const own = (sog?: number, mode?: string, heading?: number) => {
     const self = others["urn:mrn:imo:mmsi:111111111"] as {
       navigation: Record<string, unknown>;
       environment?: unknown;
     };
     if (sog !== undefined) self.navigation.speedOverGround = leaf(sog);
     if (mode !== undefined) self.environment = { mode: leaf(mode) };
+    if (heading !== undefined) {
+      self.navigation.headingTrue = leaf((heading * Math.PI) / 180);
+    }
   };
   /** Raise a man-overboard alarm, this far east of own ship (or without a position). */
   const raiseMob = (id = "mob-1", eastMetres?: number, state = "emergency") => {
@@ -182,6 +185,20 @@ export function makeManager(
   };
   const clearMob = (id = "mob-1") => {
     mobs[id] = leaf({ state: "normal" });
+  };
+  /** At anchor: `navigation.state`, or the anchor position of an anchor alarm. */
+  const anchor = (how: "state" | "position" | "off" = "state") => {
+    const self = others["urn:mrn:imo:mmsi:111111111"] as {
+      navigation: Record<string, unknown>;
+    };
+    delete self.navigation.state;
+    delete self.navigation.anchor;
+    if (how === "state") self.navigation.state = leaf("anchored");
+    if (how === "position") {
+      self.navigation.anchor = {
+        position: leaf({ latitude: OWN.lat, longitude: OWN.lon }),
+      };
+    }
   };
   const clear = (id: string) => {
     alerts[id] = leaf({ state: "normal" });
@@ -213,6 +230,7 @@ export function makeManager(
     clear,
     place,
     own,
+    anchor,
     renew,
   };
 }

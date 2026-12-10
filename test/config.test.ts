@@ -110,6 +110,32 @@ describe("mergeSettings cameras", () => {
     });
   });
 
+  it("has panorama mode off, with no pictures at night, within bounds", () => {
+    const one = (extra: object) =>
+      mergeSettings({ cameras: [{ ...valid, ...extra }] }).settings.cameras[0]!;
+    expect(one({}).panorama).toBe(false);
+    expect(one({}).panoramaNight).toBe("off");
+    expect(one({ panorama: true }).panorama).toBe(true);
+    expect(one({ panoramaNight: "camera" }).panoramaNight).toBe("camera");
+    expect(one({ panoramaNight: "bright" }).panoramaNight).toBe("off");
+    const { settings } = mergeSettings({});
+    expect(settings).toMatchObject({
+      panoramaIntervalMinutes: 60,
+      panoramaStepDegrees: 60,
+    });
+    expect(
+      mergeSettings({ panoramaIntervalMinutes: 1, panoramaStepDegrees: 5 })
+        .settings,
+    ).toMatchObject({ panoramaIntervalMinutes: 5, panoramaStepDegrees: 15 });
+    expect(
+      mergeSettings({ panoramaIntervalMinutes: 9999, panoramaStepDegrees: 400 })
+        .settings,
+    ).toMatchObject({
+      panoramaIntervalMinutes: 1440,
+      panoramaStepDegrees: 180,
+    });
+  });
+
   it("has man-overboard tracking off by default", () => {
     const one = (extra: object) =>
       mergeSettings({ cameras: [{ ...valid, ...extra }] }).settings.cameras[0]!;
