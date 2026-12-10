@@ -43,6 +43,26 @@ export function canTurnTo(
   return clamped <= TOLERANCE_DEG;
 }
 
+/** One direction, degrees to starboard of straight ahead, at the widest zoom. */
+export function viewAt(
+  mounting: Mounting,
+  limits: CameraLimits,
+  relativeDegrees: number,
+  downAngle: number,
+): { pan: number; tilt: number; zoom: number; reachable: boolean } {
+  const wanted = mounting.orientation === "inverted" ? -downAngle : downAngle;
+  const { pan } = clampPan(
+    mounting.panZero + mounting.panSign * relativeDegrees,
+    limits,
+  );
+  return {
+    pan,
+    tilt: Math.min(limits.tiltMax, Math.max(limits.tiltMin, wanted)),
+    zoom: limits.zoomMin,
+    reachable: canTurnTo(mounting, limits, relativeDegrees),
+  };
+}
+
 /** Each direction at the widest zoom, `downAngle` degrees below horizontal. */
 export function builtInViews(
   mounting: Mounting,

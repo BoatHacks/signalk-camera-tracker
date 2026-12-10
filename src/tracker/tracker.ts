@@ -39,6 +39,8 @@ export interface TrackerSnapshot {
   error?: string;
   /** A collision alert, not the user, chose the target. */
   collisionAlert?: boolean;
+  /** A panorama round has the camera. */
+  panorama?: boolean;
   /** A man-overboard alarm is in charge of the target. */
   mob?: boolean;
   /** An alarm is raised but the user has taken the camera. */

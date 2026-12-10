@@ -23,6 +23,8 @@ export const SCHEMA_DEFAULTS: PluginSettings = {
   headingStaleSeconds: 5,
   attitudeStaleSeconds: 3,
   targetListRangeMetres: 20_000,
+  panoramaIntervalMinutes: 60,
+  panoramaStepDegrees: 60,
   albumIntervalMinutes: 15,
   albumVesselMetres: 500,
   albumVesselHours: 12,
@@ -103,6 +105,16 @@ const RANGES: Record<NumericKey, { min: number; max: number; title: string }> =
       min: 500,
       max: 200_000,
       title: "List targets within this range (m)",
+    },
+    panoramaIntervalMinutes: {
+      min: 5,
+      max: 1440,
+      title: "Panorama mode: minutes between rounds",
+    },
+    panoramaStepDegrees: {
+      min: 15,
+      max: 180,
+      title: "Panorama mode: degrees between the directions of a round",
     },
     albumIntervalMinutes: {
       min: 0,
@@ -305,6 +317,8 @@ function parseCamera(
     lookout: raw.lookout === true,
     album: raw.album === true,
     trackMob: raw.trackMob === true,
+    panorama: raw.panorama === true,
+    panoramaNight: raw.panoramaNight === "camera" ? "camera" : "off",
     loudhailer: raw.loudhailer === true,
     spokenWarnings: raw.spokenWarnings === true,
     speakerVolume: finite(raw.speakerVolume)
@@ -500,6 +514,21 @@ export function buildSchema() {
               default: 60,
               minimum: 10,
               maximum: 170,
+            },
+            panorama: {
+              type: "boolean" as const,
+              title: "Panorama mode",
+              description:
+                "At anchor, with the camera idle: every so often photograph the same true bearings (every 60 degrees by default), to compare after a windy night. Directions the camera cannot turn to are skipped. Off by default; see the panorama settings.",
+              default: false,
+            },
+            panoramaNight: {
+              type: "string" as const,
+              title: "Panorama mode at night (environment.mode is night)",
+              description:
+                '"off": take no pictures at night. "camera": go on and let the camera\'s own night mode and infrared do what they can; the plugin changes no camera setting.',
+              enum: ["off", "camera"],
+              default: "off",
             },
             trackMob: {
               type: "boolean" as const,

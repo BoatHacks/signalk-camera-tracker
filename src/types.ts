@@ -69,6 +69,10 @@ export interface CameraConfig {
   viewDownAngle?: number;
   /** The loudhailer: recorded phrases through the camera's speaker. */
   loudhailer?: boolean;
+  /** Panorama mode: at anchor, photograph the true bearings every so often. */
+  panorama?: boolean;
+  /** At night: "off" takes no pictures, "camera" lets the camera's own night mode do it. */
+  panoramaNight?: "off" | "camera";
   /** Aim at a man-overboard alarm, over everything else. */
   trackMob?: boolean;
   /** The passage album: pictures every so often and of vessels passing close. */
@@ -119,6 +123,10 @@ export interface PluginSettings {
   albumVesselHours: number;
   /** Under way means faster than this, knots. */
   albumUnderWayKnots: number;
+  /** Minutes between panorama rounds. */
+  panoramaIntervalMinutes: number;
+  /** Degrees between the directions of a round. */
+  panoramaStepDegrees: number;
   resumeTracking: boolean;
   /** Lowest collision-alert level that cameras respond to. */
   alertLevel: "alert" | "warn" | "alarm";

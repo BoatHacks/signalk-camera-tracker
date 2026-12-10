@@ -33,11 +33,19 @@ SPEC §8. Needs [M20](m20-event-snapshots.md).
 
 ## Implementation Steps
 
-- [ ] Round scheduler with tests
-- [ ] Infrared control in the driver, with restore
-- [ ] Settings
-- [ ] Compare view in the Pictures tab
-- [ ] SPEC, README, CHANGELOG
+- [x] Round scheduler with tests
+- [ ] Infrared control in the driver, with restore (left out)
+- [x] Settings
+- [ ] Compare view in the Pictures tab (left out; pictures are grouped by day)
+- [x] SPEC, README, CHANGELOG
+
+## Built
+
+Decided 2026-12-10, after the first reading: a cut-down version called panorama mode,
+at anchor with the camera idle only, with a per-camera night setting (`off`: no pictures
+at night, or `camera`: the camera's own night mode). The plugin does not touch the
+camera's infrared settings, and there is no compare view. Both can follow once real
+night pictures from the mast show whether they would be worth it.
 
 ## Files to Create/Modify
 

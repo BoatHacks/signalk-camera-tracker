@@ -118,6 +118,8 @@ One `Tracker` per camera runs the state machine of SPEC §3: `idle → acquiring
 
 **Spoken warnings** (`src/audio/speech.ts`): `composeSpeech` turns an alert and the target's bearing and range into fragment ids, `renderSpeech` joins their audio. The alert responder asks the session manager to announce once for each alert and level, unless the siren sounded; the manager plays it through the same speaker path as the loudhailer.
 
+**Panorama mode** (session manager, `panoramaStep` and `panoramaRound`): at anchor and with a free camera it starts a background round that moves the camera with `moveAbsolute` (the tracker stays idle) and takes a picture per direction; the automatic marker `panorama` is how a user command or an alert ends it.
+
 **Man overboard** (`src/alerts/mob-source.ts`, session manager `mobStep`): reads `notifications.mob` and picks the newest alarm; each opted-in camera gets a claim that aims at its position as an automatic session (`mob`), which the alert responder, follow closest, the lookout round and the album all respect. User commands pause the claim; clearing the alarm releases it.
 
 **Passage album** (session manager, `albumStep`): runs in the poll with the other automatic modes; interval pictures are taken without moving the camera, a vessel picture is a short automatic session (`album`) that the user, an alert or a timeout ends. Which vessel was taken when is kept in memory, so a restart may take one again.

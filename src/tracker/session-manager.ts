@@ -35,6 +35,7 @@ import { listWaypoints, type WaypointSource } from "../targets/waypoints.js";
 import {
   builtInViews,
   canTurnTo,
+  viewAt,
   type BuiltInView,
 } from "../views/geometry.js";
 import { ViewStore, type ViewFile } from "../views/store.js";
@@ -199,7 +200,7 @@ export class SessionManager {
   /** Cameras whose target the plugin chose, and why. */
   private readonly automatic = new Map<
     string,
-    "alert" | "closest" | "lookout" | "album" | "mob"
+    "alert" | "closest" | "lookout" | "album" | "mob" | "panorama"
   >();
   /** Each lookout camera's round: who is still to be visited, and who now. */
   private readonly rounds = new Map<string, Round>();
@@ -297,6 +298,7 @@ export class SessionManager {
       ...(this.automatic.get(id) === "alert" && { collisionAlert: true }),
       ...(this.following(id) && { followClosest: true }),
       ...(this.lookingOut(id) && { lookout: true }),
+      ...(this.automatic.get(id) === "panorama" && { panorama: true }),
       ...(this.mobHeld(id) && { mob: true }),
       ...(this.mobClaims.get(id)?.paused && { mobPaused: true }),
       ...(this.mobClaims.get(id)?.light && { lightable: true }),
@@ -654,6 +656,99 @@ export class SessionManager {
     this.deps.publish(this.view(tracker.snapshot()));
   }
 
+  private readonly panoramas = new Map<
+    string,
+    { nextAt?: number; running?: Promise<void> }
+  >();
+
+  /** Anchored: the server says so, or an anchor alarm has set the anchor. */
+  private anchored(): boolean {
+    const state = readLeaf(this.deps.data.getSelfPath("navigation.state"));
+    if (state?.value === "anchored") return true;
+    const anchor = readLeaf(
+      this.deps.data.getSelfPath("navigation.anchor.position"),
+    );
+    return isRecord(anchor?.value);
+  }
+
+  /** Nothing has the camera: no session, alert, alarm or automatic mode. */
+  private free(id: string): boolean {
+    return (
+      this.entry(id).tracker.snapshot().state === "idle" &&
+      !this.automatic.has(id) &&
+      !this.following(id) &&
+      !this.lookingOut(id) &&
+      this.alerts.target(id) === undefined &&
+      !this.mobHeld(id)
+    );
+  }
+
+  /** Panorama mode: a round of the true bearings at anchor, every interval. */
+  private panoramaStep(now: number): void {
+    if (!this.pictures || !this.anchored()) return;
+    const { settings } = this.deps;
+    for (const [id, { config }] of this.entries) {
+      if (!config.panorama) continue;
+      let state = this.panoramas.get(id);
+      if (!state) {
+        state = {};
+        this.panoramas.set(id, state);
+      }
+      if (state.running) continue;
+      if (state.nextAt !== undefined && now < state.nextAt) continue;
+      if (this.isNight() && config.panoramaNight !== "camera") continue;
+      if (!this.free(id)) continue;
+      state.nextAt = now + settings.panoramaIntervalMinutes * 60_000;
+      const run = this.panoramaRound(id).finally(() => {
+        delete state.running;
+      });
+      state.running = run;
+      this.shooting = Promise.all([this.shooting, run]);
+    }
+  }
+
+  /** The directions, one after the other, until the user or an alert takes the camera. */
+  private async panoramaRound(id: string): Promise<void> {
+    const { config, driver, tracker } = this.entry(id);
+    this.automatic.set(id, "panorama");
+    this.deps.publish(this.view(tracker.snapshot()));
+    const step = this.deps.settings.panoramaStepDegrees;
+    const mine = () => this.automatic.get(id) === "panorama";
+    try {
+      const { limits } = await driver.caps();
+      for (let bearing = 0; bearing < 360 && mine(); bearing += step) {
+        const own = this.pose.read(this.now());
+        if (!own.ok) continue;
+        const relative = deg(
+          wrapPi((bearing * Math.PI) / 180 - own.pose.heading),
+        );
+        const view = viewAt(config.mounting, limits, relative, 0);
+        if (!view.reachable) continue;
+        await driver.moveAbsolute({
+          pan: view.pan,
+          tilt: view.tilt,
+          zoom: view.zoom,
+        });
+        if (!mine()) break;
+        await this.albumShot(
+          id,
+          `panorama ${String(bearing).padStart(3, "0")}`,
+        );
+      }
+    } catch (e) {
+      this.deps.onProblem?.(
+        id,
+        `panorama: ${e instanceof Error ? e.message : "failed"}`,
+      );
+    } finally {
+      if (mine()) {
+        this.automatic.delete(id);
+        await tracker.home().catch(() => undefined);
+        this.deps.publish(this.view(tracker.snapshot()));
+      }
+    }
+  }
+
   private readonly albums = new Map<
     string,
     { intervalAt?: number; vessel?: { since: number } }
@@ -937,6 +1032,7 @@ export class SessionManager {
       await this.followClosest(this.now());
       await this.lookoutStep(this.now());
       await this.albumStep(this.now());
+      this.panoramaStep(this.now());
       this.caption(this.now());
       this.photographAlerts(this.now());
     } finally {
@@ -1097,6 +1193,8 @@ export class SessionManager {
       claim.paused = true;
       if (this.automatic.get(id) === "mob") this.automatic.delete(id);
     }
+    // The user's command ends a panorama round at its next step.
+    if (this.automatic.get(id) === "panorama") this.automatic.delete(id);
     const config = this.entries.get(id)?.config;
     if (config?.followClosest || config?.lookout) this.paused.add(id);
   }

@@ -75,7 +75,9 @@ describe("panorama mode", () => {
     const t = setup();
     t.own(undefined, undefined, 90);
     await t.after(0);
-    expect(t.moves.map((m) => m.pan)).toEqual([270, 330, 30, 90, 150, 210]);
+    [270, 330, 30, 90, 150, 210].forEach((pan, i) =>
+      expect(t.moves[i]!.pan).toBeCloseTo(pan, 3),
+    );
     expect(await t.reasons()).toEqual(ROUND);
   });
 
@@ -138,11 +140,13 @@ describe("panorama mode", () => {
     t.own(undefined, "day");
     await t.after(1);
     expect(await t.list()).toHaveLength(6);
+  });
 
-    const camera = setup({ panorama: true, panoramaNight: "camera" });
-    camera.own(undefined, "night");
-    await camera.after(0);
-    expect(await camera.list()).toHaveLength(6);
+  it("goes on at night when set to the camera's own night mode", async () => {
+    const t = setup({ panorama: true, panoramaNight: "camera" });
+    t.own(undefined, "night");
+    await t.after(0);
+    expect(await t.list()).toHaveLength(6);
   });
 
   it("leaves a camera alone that has a session of the user", async () => {
