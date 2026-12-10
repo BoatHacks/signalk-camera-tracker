@@ -304,6 +304,7 @@ function parseCamera(
     followClosest: raw.followClosest === true && raw.lookout !== true,
     lookout: raw.lookout === true,
     album: raw.album === true,
+    trackMob: raw.trackMob === true,
     loudhailer: raw.loudhailer === true,
     spokenWarnings: raw.spokenWarnings === true,
     speakerVolume: finite(raw.speakerVolume)
@@ -499,6 +500,13 @@ export function buildSchema() {
               default: 60,
               minimum: 10,
               maximum: 170,
+            },
+            trackMob: {
+              type: "boolean" as const,
+              title: "Aim at a man-overboard alarm",
+              description:
+                "When a man-overboard alarm is raised (notifications.mob), aim at its position and hold it while the boat manoeuvres, over everything else. It does not find the person: a head in the water is a few pixels at best. Needs the alarm's position, or uses the own position when it was raised. Off by default.",
+              default: false,
             },
             album: {
               type: "boolean" as const,

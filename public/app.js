@@ -172,6 +172,10 @@ function show(session) {
   // The camera's own caption already says it, where the picture is shown.
   $("state").hidden = videoShown && captionShowsState(session);
   $("followclosest").checked = session.followClosest === true;
+  $("mobbar").hidden = !(session.mob || session.mobPaused);
+  $("mobresume").hidden = session.mobPaused !== true;
+  $("light").hidden = session.lightable !== true;
+  $("light").textContent = session.lit ? "Light off" : "Light on";
   $("lookout").checked = session.lookout === true;
   $("lookoutnext").hidden = session.lookout !== true;
   if (session.state !== "offline" && !zoomSending) {
@@ -179,7 +183,10 @@ function show(session) {
     $("autozoom").checked = auto;
     $("zoom").disabled = auto;
   }
-  const theme = session.collisionAlert ? "theme-red" : themeFor(session.state);
+  const theme =
+    session.collisionAlert || session.mob || session.mobPaused
+      ? "theme-red"
+      : themeFor(session.state);
   $("view").className = $("videocard").className = `panel ${theme}`;
   $("target").textContent = (session.target && session.target.label) || "-";
   const aim = session.aim;
@@ -749,6 +756,15 @@ $("lookout").onchange = () => {
     show(await api(path("lookout"), { enabled }));
   });
 };
+$("mobresume").onclick = () =>
+  control("Back to the alarm…", async () => {
+    show(await api(path("mob/resume"), {}));
+  });
+$("light").onclick = () =>
+  control("Light…", async () => {
+    const on = $("light").textContent === "Light on";
+    show(await api(path("light"), { on }));
+  });
 $("speakstop").onclick = () =>
   control("Stopping…", async () => {
     await api(path("speak/stop"), {});

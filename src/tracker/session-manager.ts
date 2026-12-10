@@ -16,8 +16,11 @@ import {
 import type { CameraConfig, Mounting, PluginSettings } from "../types.js";
 import { keyOf, nextClosest, type Followed } from "./closest.js";
 import { selectRound } from "./lookout.js";
+import { newestMob, readMobs } from "../alerts/mob-source.js";
+import { distance, initialBearing, type LatLon } from "../geometry/earth.js";
 import type { Phrase, PhraseLibrary } from "../audio/phrases.js";
 import {
+  composeMob,
   composeSpeech,
   inQuietHours,
   renderSpeech,
@@ -28,7 +31,6 @@ import { ALERT_RANK, readAlerts } from "../alerts/alert-source.js";
 import { wrapPi, deg } from "../geometry/angles.js";
 import { Tracker, type TrackerSnapshot } from "./tracker.js";
 import { cameraView, inView } from "../geometry/view.js";
-import { distance, initialBearing } from "../geometry/earth.js";
 import { listWaypoints, type WaypointSource } from "../targets/waypoints.js";
 import {
   builtInViews,
@@ -149,6 +151,21 @@ export interface ZoomInfo {
 /** A lookout camera gives up on a vessel it cannot reach by this time. */
 const ACQUIRE_TIMEOUT_MS = 30_000;
 
+/** A man-overboard alarm holding a camera. */
+interface MobClaim {
+  key: string;
+  position: LatLon;
+  /** What the user had the camera tracking before. */
+  previous: UserTarget | undefined;
+  /** The user took the camera; the way back is offered. */
+  paused: boolean;
+  light: boolean;
+  lit: boolean;
+}
+
+/** Zoom for a man overboard: moderate, so that drift stays in the picture. */
+const MOB_ZOOM = 0.25;
+
 interface Round {
   queue: Candidate[];
   current?: { started: number; arrived?: number };
@@ -182,7 +199,7 @@ export class SessionManager {
   /** Cameras whose target the plugin chose, and why. */
   private readonly automatic = new Map<
     string,
-    "alert" | "closest" | "lookout" | "album"
+    "alert" | "closest" | "lookout" | "album" | "mob"
   >();
   /** Each lookout camera's round: who is still to be visited, and who now. */
   private readonly rounds = new Map<string, Round>();
@@ -255,6 +272,7 @@ export class SessionManager {
         release: (id, previous) => this.release(id, previous),
         announce: (id, alert, now) => this.announce(id, alert, now),
         hush: (id) => this.hush(id),
+        blocked: (id) => this.mobHeld(id),
       },
       ...(deps.onProblem && { onProblem: deps.onProblem }),
     });
@@ -279,6 +297,10 @@ export class SessionManager {
       ...(this.automatic.get(id) === "alert" && { collisionAlert: true }),
       ...(this.following(id) && { followClosest: true }),
       ...(this.lookingOut(id) && { lookout: true }),
+      ...(this.mobHeld(id) && { mob: true }),
+      ...(this.mobClaims.get(id)?.paused && { mobPaused: true }),
+      ...(this.mobClaims.get(id)?.light && { lightable: true }),
+      ...(this.mobClaims.get(id)?.lit && { lit: true }),
     };
   }
 
@@ -298,13 +320,14 @@ export class SessionManager {
   private async follow(
     id: string,
     ref: TargetRef,
-    why: "alert" | "closest" | "lookout" | "album",
+    why: "alert" | "closest" | "lookout" | "album" | "mob",
+    zoom?: number,
   ): Promise<void> {
     const entry = this.entries.get(id);
     if (!entry) return;
     this.endJog(entry);
     this.automatic.set(id, why);
-    await entry.tracker.start(ref, entry.fixedZoom);
+    await entry.tracker.start(ref, zoom ?? entry.fixedZoom);
     this.deps.publish(this.view(entry.tracker.snapshot()));
   }
 
@@ -329,7 +352,10 @@ export class SessionManager {
 
   private async followClosest(now: number): Promise<void> {
     const ids = [...this.entries.keys()].filter(
-      (id) => this.following(id) && this.alerts.target(id) === undefined,
+      (id) =>
+        this.following(id) &&
+        this.alerts.target(id) === undefined &&
+        !this.mobHeld(id),
     );
     if (!ids.length) return;
     const candidates = this.targets.listCandidates(now);
@@ -424,7 +450,11 @@ export class SessionManager {
 
   private async lookoutStep(now: number): Promise<void> {
     for (const id of this.entries.keys()) {
-      if (!this.lookingOut(id) || this.alerts.target(id) !== undefined)
+      if (
+        !this.lookingOut(id) ||
+        this.alerts.target(id) !== undefined ||
+        this.mobHeld(id)
+      )
         continue;
       let round = this.rounds.get(id);
       if (!round) {
@@ -520,6 +550,12 @@ export class SessionManager {
         }),
       }),
     });
+    await this.say(id, ids);
+  }
+
+  /** Say fragments aloud, cutting in on a phrase if need be. */
+  private async say(id: string, ids: string[]): Promise<void> {
+    if (!this.deps.fragments) return;
     const audio = await renderSpeech(ids, this.deps.fragments);
     if (!audio) {
       this.deps.onProblem?.(id, "spoken warnings: audio fragments are missing");
@@ -736,7 +772,8 @@ export class SessionManager {
       !this.automatic.has(id) &&
       !this.following(id) &&
       !this.lookingOut(id) &&
-      this.alerts.target(id) === undefined;
+      this.alerts.target(id) === undefined &&
+      !this.mobHeld(id);
     const next = near[0];
     if (!idle || !next || !config.album) return;
     this.photographed.set(`${id}:${next.kind}:${next.id}`, now);
@@ -744,11 +781,158 @@ export class SessionManager {
     await this.follow(id, { kind: next.kind, id: next.id }, "album");
   }
 
+  private readonly mobClaims = new Map<string, MobClaim>();
+  /** Where an alarm without a position was first seen, by alarm. */
+  private readonly mobPositions = new Map<string, LatLon>();
+  /** Alarms said aloud, by camera and alarm. */
+  private readonly mobSpoken = new Set<string>();
+
+  private mobHeld(id: string): boolean {
+    const claim = this.mobClaims.get(id);
+    return claim !== undefined && !claim.paused;
+  }
+
+  private async followMob(id: string, claim: MobClaim): Promise<void> {
+    await this.follow(
+      id,
+      {
+        kind: "position",
+        lat: claim.position.lat,
+        lon: claim.position.lon,
+        name: "Man overboard",
+      },
+      "mob",
+      MOB_ZOOM,
+    );
+  }
+
+  /** Man-overboard alarms: the cameras that opted in aim at the newest. */
+  private async mobStep(now: number): Promise<void> {
+    const alarm = newestMob(readMobs(this.deps.data));
+    for (const [id, { config, driver }] of this.entries) {
+      if (!config.trackMob) continue;
+      const claim = this.mobClaims.get(id);
+      if (!alarm) {
+        if (claim) await this.mobClear(id, claim);
+        continue;
+      }
+      let position = alarm.position ?? this.mobPositions.get(alarm.key);
+      if (!position) {
+        const own = this.pose.read(now);
+        if (!own.ok) continue;
+        position = own.pose.position;
+      }
+      this.mobPositions.set(alarm.key, position);
+      if (claim?.key === alarm.key) {
+        if (!claim.paused && this.automatic.get(id) !== "mob") {
+          await this.followMob(id, claim);
+        }
+        continue;
+      }
+      const fresh: MobClaim = {
+        key: alarm.key,
+        position,
+        previous: claim ? claim.previous : this.remembered.get(id),
+        paused: false,
+        light: (await driver.hasLight?.().catch(() => false)) === true,
+        lit: claim?.lit === true,
+      };
+      this.mobClaims.set(id, fresh);
+      await this.followMob(id, fresh);
+      await this.announceMob(id, fresh, now);
+    }
+  }
+
+  private async mobClear(id: string, claim: MobClaim): Promise<void> {
+    await this.lightOff(id);
+    this.mobClaims.delete(id);
+    this.mobPositions.clear();
+    for (const key of [...this.mobSpoken]) {
+      if (key.startsWith(`${id}:`)) this.mobSpoken.delete(key);
+    }
+    // With the user at the controls the camera stays theirs.
+    if (!claim.paused) {
+      if (this.alerts.target(id) !== undefined) {
+        // A collision alert was waiting for the camera: it takes it again.
+        this.automatic.delete(id);
+        this.alerts.refollow(id);
+      } else {
+        await this.release(id, claim.previous);
+      }
+    }
+    this.deps.publish(this.view(this.entry(id).tracker.snapshot()));
+  }
+
+  /** Back to the man-overboard position after a command of the user. */
+  async resumeMob(id: string): Promise<void> {
+    const claim = this.mobClaims.get(id);
+    if (!claim) throw new UnavailableError("no man-overboard alarm");
+    claim.paused = false;
+    await this.followMob(id, claim);
+  }
+
+  /** The white light, during a man-overboard alarm only. */
+  async setLight(id: string, on: boolean): Promise<void> {
+    const { driver, tracker } = this.entry(id);
+    const claim = this.mobClaims.get(id);
+    if (!claim) throw new UnavailableError("no man-overboard alarm");
+    if (!claim.light || !driver.light) {
+      throw new UnavailableError("the camera has no light");
+    }
+    await driver.light(on);
+    claim.lit = on;
+    this.deps.publish(this.view(tracker.snapshot()));
+  }
+
+  /** The light never stays on after the alarm, a stop or a new target. */
+  private async lightOff(id: string): Promise<void> {
+    const claim = this.mobClaims.get(id);
+    if (!claim?.lit) return;
+    claim.lit = false;
+    try {
+      await this.entry(id).driver.light?.(false);
+    } catch (e) {
+      this.deps.onProblem?.(
+        id,
+        `light: ${e instanceof Error ? e.message : "did not switch off"}`,
+      );
+    }
+  }
+
+  /** Said once for each alarm, whatever the quiet hours. */
+  private async announceMob(
+    id: string,
+    claim: MobClaim,
+    now: number,
+  ): Promise<void> {
+    const { config, driver } = this.entry(id);
+    const spoken = `${id}:${claim.key}`;
+    if (!config.spokenWarnings || !driver.speak || this.mobSpoken.has(spoken)) {
+      return;
+    }
+    if (!(await driver.hasSpeaker?.()) || !this.deps.fragments) return;
+    this.mobSpoken.add(spoken);
+    const own = this.pose.read(now);
+    const ids = composeMob(
+      own.ok
+        ? {
+            rangeMetres: distance(own.pose.position, claim.position),
+            relativeBearing: wrapPi(
+              initialBearing(own.pose.position, claim.position) -
+                own.pose.heading,
+            ),
+          }
+        : {},
+    );
+    await this.say(id, ids);
+  }
+
   /** Choose targets by itself once; startWatching() does this on a timer. */
   async poll(): Promise<void> {
     if (this.polling) return;
     this.polling = true;
     try {
+      await this.mobStep(this.now());
       await this.alerts.step(this.now());
       await this.followClosest(this.now());
       await this.lookoutStep(this.now());
@@ -781,7 +965,8 @@ export class SessionManager {
   private photographAlerts(now: number): void {
     for (const [id, { config, tracker }] of this.entries) {
       if (!config.pictureAlerts || !this.pictures) continue;
-      const key = this.alerts.target(id);
+      const mob = this.mobHeld(id) ? this.mobClaims.get(id)?.key : undefined;
+      const key = mob !== undefined ? `mob:${mob}` : this.alerts.target(id);
       if (key === undefined) {
         this.shots.delete(id);
         continue;
@@ -797,14 +982,15 @@ export class SessionManager {
       if (!due || tracker.snapshot().state !== "tracking") continue;
       if (shots.count === 0) shots.at = now;
       shots.count++;
-      const taken = this.takePicture(id, "collision alert").catch(
-        (e: unknown) => {
-          this.deps.onProblem?.(
-            id,
-            `picture: ${e instanceof Error ? e.message : "failed"}`,
-          );
-        },
-      );
+      const taken = this.takePicture(
+        id,
+        mob !== undefined ? "man overboard" : "collision alert",
+      ).catch((e: unknown) => {
+        this.deps.onProblem?.(
+          id,
+          `picture: ${e instanceof Error ? e.message : "failed"}`,
+        );
+      });
       this.shooting = Promise.all([this.shooting, taken]);
     }
   }
@@ -906,6 +1092,11 @@ export class SessionManager {
 
   private userTookOver(id: string): void {
     this.alerts.userTookOver(id);
+    const claim = this.mobClaims.get(id);
+    if (claim) {
+      claim.paused = true;
+      if (this.automatic.get(id) === "mob") this.automatic.delete(id);
+    }
     const config = this.entries.get(id)?.config;
     if (config?.followClosest || config?.lookout) this.paused.add(id);
   }
@@ -917,6 +1108,8 @@ export class SessionManager {
   ): Promise<void> {
     this.endJog(this.entry(id));
     this.automatic.delete(id);
+    // Only when it is on: a start publishes without yielding first.
+    if (this.mobClaims.get(id)?.lit) await this.lightOff(id);
     const started = this.entry(id).tracker.start(ref, zoom);
     this.remembered.set(id, { ref, ...(zoom !== undefined && { zoom }) });
     this.persist();
@@ -934,6 +1127,7 @@ export class SessionManager {
     this.automatic.delete(id);
     this.endJog(entry);
     this.forget(id);
+    await this.lightOff(id);
     await entry.tracker.stop();
   }
 
@@ -1222,6 +1416,7 @@ export class SessionManager {
   dispose(): void {
     clearInterval(this.alertTimer);
     this.alerts.dispose();
+    for (const id of this.mobClaims.keys()) void this.lightOff(id);
     this.captions.dispose();
     this.automatic.clear();
     for (const entry of this.entries.values()) {

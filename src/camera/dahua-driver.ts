@@ -78,6 +78,8 @@ const LENSES = new Map<string, Lens>([
 /** Models whose siren has been heard to work; others are not offered one. */
 /** Models whose speaker has been heard to work from the talk stream. */
 const SPEAKER_MODELS = new Set(["DH-SD3C405DB-GNY-A-PV"]);
+/** Models whose white light has been seen to work. */
+const LIGHT_MODELS = new Set(["DH-SD3C405DB-GNY-A-PV"]);
 const SIREN_MODELS = new Set(["DH-SD3C405DB-GNY-A-PV"]);
 
 const ZOOM_MIN = ZOOM_TABLE[0]![1];
@@ -400,6 +402,17 @@ export class DahuaDriver implements CameraDriver {
   private async model(): Promise<string> {
     const kv = parseKv(await this.get("magicBox.cgi?action=getDeviceType"));
     return kv.get("type") ?? "";
+  }
+
+  async hasLight(): Promise<boolean> {
+    return LIGHT_MODELS.has(await this.model());
+  }
+
+  /** The white light; `Type=1`, as the siren is `Type=2`. */
+  async light(on: boolean): Promise<void> {
+    await this.get(
+      `coaxialControlIO.cgi?action=control&channel=1&info[0].Type=1&info[0].IO=${on ? 1 : 2}&info[0].TriggerMode=2`,
+    );
   }
 
   async hasSpeaker(): Promise<boolean> {

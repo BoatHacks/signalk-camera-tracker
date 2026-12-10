@@ -34,6 +34,8 @@ export interface ResponderHost {
   ): Promise<void>;
   /** Stop saying a warning. */
   hush?(cameraId: string): void;
+  /** A man-overboard alarm holds the camera: collision alerts wait. */
+  blocked?(cameraId: string): boolean;
 }
 
 export interface ResponderDeps {
@@ -90,6 +92,12 @@ export class AlertResponder {
     }
   }
 
+  /** Follow the best alert again at the next step, as after a man overboard. */
+  refollow(cameraId: string): void {
+    const active = this.states.get(cameraId)?.active;
+    if (active) active.key = "";
+  }
+
   /** The alert a camera is responding to. */
   target(cameraId: string): string | undefined {
     return this.states.get(cameraId)?.active?.key;
@@ -132,6 +140,7 @@ export class AlertResponder {
     now: number,
   ): Promise<void> {
     const { id } = state.config;
+    if (this.deps.host.blocked?.(id)) return;
     const raised = new Map(alerts.map((a) => [a.key, a]));
     for (const [key, rank] of state.dismissed) {
       const alert = raised.get(key);

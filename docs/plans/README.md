@@ -32,7 +32,7 @@ has to exist first. Anchor watch ([M22](m22-anchor-watch.md)) and tap the chart 
 
 | #   | Feature                                             | Needs |
 | --- | --------------------------------------------------- | ----- |
-| M14 | [Man overboard tracking](m14-man-overboard.md)      |       |
+| M14 | ✅ [Man overboard tracking](m14-man-overboard.md)   |       |
 | M15 | [Tap the chart to aim](m15-tap-to-aim.md)           |       |
 | M16 | ✅ [Caption on the picture](m16-picture-caption.md) |       |
 | M17 | ✅ [What am I looking at?](m17-in-view.md)          |       |

@@ -39,6 +39,14 @@ export interface TrackerSnapshot {
   error?: string;
   /** A collision alert, not the user, chose the target. */
   collisionAlert?: boolean;
+  /** A man-overboard alarm is in charge of the target. */
+  mob?: boolean;
+  /** An alarm is raised but the user has taken the camera. */
+  mobPaused?: boolean;
+  /** The camera has a white light the user may switch on. */
+  lightable?: boolean;
+  /** The white light is on. */
+  lit?: boolean;
   /** "Follow the closest vessel" is in charge of the target. */
   followClosest?: boolean;
   /** The lookout round is in charge of the target. */

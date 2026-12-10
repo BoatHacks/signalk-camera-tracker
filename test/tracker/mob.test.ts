@@ -194,8 +194,8 @@ describe("man overboard", () => {
   it("is photographed on arrival and 30 s later", async () => {
     const t = setup({ trackMob: true, pictureAlerts: true });
     t.raiseMob("mob-1", 500);
-    await t.step();
-    await t.step(1);
+    for (let i = 0; i < 4; i++) await t.step(1);
+    expect(await t.manager.pictures!.list()).toHaveLength(1);
     await t.step(35);
     const pictures = await t.manager.pictures!.list();
     expect(pictures.length).toBeGreaterThanOrEqual(2);
@@ -246,7 +246,10 @@ describe("the light", () => {
         await t.step();
       } else if (how === "stop") await t.manager.stop("mast");
       else await t.manager.track("mast", { kind: "ais", id: SHIP });
-      expect(t.driver().commands.at(-1)).toBe("light:off");
+      const commands = t.driver().commands;
+      expect(commands.lastIndexOf("light:off")).toBeGreaterThan(
+        commands.lastIndexOf("light:on"),
+      );
       expect(t.session().lit).toBeUndefined();
     },
   );

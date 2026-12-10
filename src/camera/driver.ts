@@ -92,6 +92,10 @@ export interface CameraDriver {
   hasSiren?(): Promise<boolean>;
   /** Start or stop the siren; it may sound until it is stopped. */
   siren?(on: boolean): Promise<void>;
+  /** Whether this camera is a model known to have a white light. */
+  hasLight?(): Promise<boolean>;
+  /** Switch the white light on or off. */
+  light?(on: boolean): Promise<void>;
   /** Whether this camera is a model known to have a speaker. */
   hasSpeaker?(): Promise<boolean>;
   /**

@@ -57,11 +57,20 @@ Automatic claims on a camera get one order, used by later milestones too:
 
 ## Implementation Steps
 
-- [ ] MOB source and tests
-- [ ] Ranked claims in the responder
-- [ ] Config, published state, webapp banner and button
-- [ ] Light button and driver support
-- [ ] SPEC, README, CHANGELOG
+- [x] MOB source and tests
+- [x] Ranked claims in the responder
+- [x] Config, published state, webapp banner and button
+- [x] Light button and driver support
+- [x] SPEC, README, CHANGELOG
+
+## Built
+
+Confirmed 2026-12-10: the table above as proposed; per-camera switch, off by default;
+the extras are a spoken warning (also in quiet hours), pictures on arrival and 30 s
+later, and the light button. No siren. The claim lives in the session manager, not in
+the alert responder, which only waits (`blocked`) and takes the camera again
+afterwards. The AIS-SART/MOB beacon row is not built. Zoom is a fixed fraction (0.25).
+Not checked on hardware: aiming at a known mark, and the light.
 
 ## Files to Create/Modify
 

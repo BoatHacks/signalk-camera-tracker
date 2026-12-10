@@ -69,6 +69,8 @@ export interface CameraConfig {
   viewDownAngle?: number;
   /** The loudhailer: recorded phrases through the camera's speaker. */
   loudhailer?: boolean;
+  /** Aim at a man-overboard alarm, over everything else. */
+  trackMob?: boolean;
   /** The passage album: pictures every so often and of vessels passing close. */
   album?: boolean;
   /** Say collision alerts aloud through the speaker. */

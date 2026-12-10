@@ -12,6 +12,10 @@
     "text": "Collision alarm"
   },
   {
+    "id": "man-overboard",
+    "text": "Man overboard"
+  },
+  {
     "id": "vessel",
     "text": "vessel"
   },

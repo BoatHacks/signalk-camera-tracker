@@ -683,3 +683,11 @@ li button:active span {
   border-bottom: 1px solid currentColor;
   list-style: none;
 }
+
+.mobbar {
+  background: #b00020;
+  color: #fff;
+  font-weight: 700;
+  padding: 0.5rem 0.7rem;
+  margin-bottom: 0.5rem;
+}

@@ -86,6 +86,7 @@ export const FRAGMENTS: { id: string; text: string }[] = [
   { id: "attention", text: "Attention" },
   { id: "collision-warning", text: "Collision warning" },
   { id: "collision-alarm", text: "Collision alarm" },
+  { id: "man-overboard", text: "Man overboard" },
   { id: "vessel", text: "vessel" },
   { id: "target", text: "target" },
   ...DIRECTIONS.map((id) => ({ id, text: id.replace("-", " ") })),
@@ -136,6 +137,14 @@ function distance(metres: number): string[] {
   return [...spokenNumber(whole), "point", ONES[tenth]!, "nautical-miles"];
 }
 
+/** What to say for a man overboard: where, and how far. */
+export function composeMob(place: {
+  relativeBearing?: number;
+  rangeMetres?: number;
+}): string[] {
+  return ["man-overboard", ...where(place)];
+}
+
 export interface SpeechInput {
   level: keyof typeof LEVELS;
   kind: string;
@@ -146,16 +155,25 @@ export interface SpeechInput {
 
 /** The fragments to say for a warning, in order. */
 export function composeSpeech(input: SpeechInput): string[] {
-  const ids: string[] = [
+  return [
     LEVELS[input.level],
     input.kind === "fused" ? "target" : "vessel",
+    ...where(input),
   ];
-  if (input.relativeBearing !== undefined) {
-    const turns = input.relativeBearing / (2 * Math.PI);
+}
+
+/** The sector relative to the bow and the distance, as far as they are known. */
+function where(place: {
+  relativeBearing?: number;
+  rangeMetres?: number;
+}): string[] {
+  const ids: string[] = [];
+  if (place.relativeBearing !== undefined) {
+    const turns = place.relativeBearing / (2 * Math.PI);
     const sector = Math.round((((turns % 1) + 1) % 1) * 8) % 8;
     ids.push(DIRECTIONS[sector]!);
   }
-  if (input.rangeMetres !== undefined) ids.push(...distance(input.rangeMetres));
+  if (place.rangeMetres !== undefined) ids.push(...distance(place.rangeMetres));
   return ids;
 }
 

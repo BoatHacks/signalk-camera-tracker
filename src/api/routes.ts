@@ -204,6 +204,25 @@ export function registerRoutes(
     }),
   );
   write.post(
+    "/cameras/:id/mob/resume",
+    forCamera(async (m, id, _req, res) => {
+      await m.resumeMob(id);
+      res.json(m.session(id));
+    }),
+  );
+  write.post(
+    "/cameras/:id/light",
+    forCamera(async (m, id, req, res) => {
+      const on = isRecord(req.body) ? req.body.on : undefined;
+      if (typeof on !== "boolean") {
+        res.status(400).json({ message: "on must be true or false" });
+        return;
+      }
+      await m.setLight(id, on);
+      res.json(m.session(id));
+    }),
+  );
+  write.post(
     "/cameras/:id/lookout",
     forCamera(async (m, id, req, res) => {
       const enabled = isRecord(req.body) ? req.body.enabled : undefined;
