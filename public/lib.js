@@ -291,6 +291,7 @@ export function stateText(session) {
     ? `${session.state}: ${session.error}`
     : session.state;
   if (session.recalibrating) text = "recalibrating";
+  if (session.panorama) text = "panorama round";
   if (session.collisionAlert) text = `COLLISION ALERT: ${text}`;
   return session.attitude && session.attitude !== "ok"
     ? `${text} (no roll/pitch correction)`

@@ -164,6 +164,9 @@ interface MobClaim {
   lit: boolean;
 }
 
+/** A swing of the boat larger than this (2 degrees) during a move is aimed again. */
+const PANORAMA_SWING = (2 * Math.PI) / 180;
+
 /** Zoom for a man overboard: moderate, so that drift stays in the picture. */
 const MOB_ZOOM = 0.25;
 
@@ -686,25 +689,46 @@ export class SessionManager {
   /** Panorama mode: a round of the true bearings at anchor, every interval. */
   private panoramaStep(now: number): void {
     if (!this.pictures || !this.anchored()) return;
-    const { settings } = this.deps;
     for (const [id, { config }] of this.entries) {
       if (!config.panorama) continue;
-      let state = this.panoramas.get(id);
-      if (!state) {
-        state = {};
-        this.panoramas.set(id, state);
-      }
+      const state = this.panoramas.get(id) ?? {};
       if (state.running) continue;
       if (state.nextAt !== undefined && now < state.nextAt) continue;
       if (this.isNight() && config.panoramaNight !== "camera") continue;
       if (!this.free(id)) continue;
-      state.nextAt = now + settings.panoramaIntervalMinutes * 60_000;
-      const run = this.panoramaRound(id).finally(() => {
-        delete state.running;
-      });
-      state.running = run;
-      this.shooting = Promise.all([this.shooting, run]);
+      this.startPanorama(id);
     }
+  }
+
+  /** Start a round in the background; the next timed one is an interval away. */
+  private startPanorama(id: string): void {
+    let state = this.panoramas.get(id);
+    if (!state) {
+      state = {};
+      this.panoramas.set(id, state);
+    }
+    const mine = state;
+    mine.nextAt =
+      this.now() + this.deps.settings.panoramaIntervalMinutes * 60_000;
+    const run = this.panoramaRound(id).finally(() => {
+      delete mine.running;
+    });
+    mine.running = run;
+    this.shooting = Promise.all([this.shooting, run]);
+  }
+
+  /** One round on request: whatever the switch, the anchor or the night. */
+  panoramaNow(id: string): void {
+    const entry = this.entry(id);
+    this.ready(entry);
+    if (!this.pictures) throw new UnavailableError("nowhere to keep pictures");
+    if (!this.free(id) || this.panoramas.get(id)?.running) {
+      throw new UnavailableError(
+        "the camera is busy; stop what it is doing first",
+      );
+    }
+    this.startPanorama(id);
+    this.deps.publish(this.view(entry.tracker.snapshot()));
   }
 
   /** The directions, one after the other, until the user or an alert takes the camera. */
@@ -717,19 +741,32 @@ export class SessionManager {
     try {
       const { limits } = await driver.caps();
       for (let bearing = 0; bearing < 360 && mine(); bearing += step) {
-        const own = this.pose.read(this.now());
-        if (!own.ok) continue;
-        const relative = deg(
-          wrapPi((bearing * Math.PI) / 180 - own.pose.heading),
-        );
-        const view = viewAt(config.mounting, limits, relative, 0);
-        if (!view.reachable) continue;
-        await driver.moveAbsolute({
-          pan: view.pan,
-          tilt: view.tilt,
-          zoom: view.zoom,
-        });
-        if (!mine()) break;
+        // The boat may swing while the camera turns: aim again until the
+        // heading at the end of the move is the one it was aimed with.
+        let aimed: number | undefined;
+        let reached = false;
+        for (let attempt = 0; attempt < 3 && mine(); attempt++) {
+          const own = this.pose.read(this.now());
+          if (!own.ok) break;
+          if (
+            aimed !== undefined &&
+            Math.abs(wrapPi(own.pose.heading - aimed)) < PANORAMA_SWING
+          ) {
+            reached = true;
+            break;
+          }
+          aimed = own.pose.heading;
+          const relative = deg(wrapPi((bearing * Math.PI) / 180 - aimed));
+          const view = viewAt(config.mounting, limits, relative, 0);
+          if (!view.reachable) break;
+          await driver.moveAbsolute({
+            pan: view.pan,
+            tilt: view.tilt,
+            zoom: view.zoom,
+          });
+          reached = attempt === 2;
+        }
+        if (!reached || !mine()) continue;
         await this.albumShot(
           id,
           `panorama ${String(bearing).padStart(3, "0")}`,

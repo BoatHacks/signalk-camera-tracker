@@ -731,6 +731,10 @@ $("shoot").onclick = () =>
     await api(path("pictures"), {});
     if (!$("panel-pictures").hidden) await showPictures();
   });
+$("panorama").onclick = () =>
+  control("Starting a panorama round…", async () =>
+    show(await api(path("panorama"), {})),
+  );
 $("olderpictures").onclick = () => showPictures(true);
 $("saveview").onclick = () => {
   const name = $("viewname").value.trim();

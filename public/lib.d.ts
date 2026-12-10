@@ -49,6 +49,7 @@ export function stateText(session: {
   error?: string;
   attitude?: string;
   collisionAlert?: boolean;
+  panorama?: boolean;
 }): string;
 export function isReadOnly(login?: unknown): boolean;
 export function loginStatus(): Promise<unknown>;

@@ -106,6 +106,13 @@ export function registerRoutes(
       res.json({ id: await m.takePicture(id) }),
     ),
   );
+  write.post(
+    "/cameras/:id/panorama",
+    forCamera((m, id, _req, res) => {
+      m.panoramaNow(id);
+      res.json(m.session(id));
+    }),
+  );
   read.get(
     "/pictures",
     running(async (m, req, res) => {

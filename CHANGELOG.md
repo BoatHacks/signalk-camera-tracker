@@ -17,7 +17,7 @@
 - The zoom slider zooms as you move it, shows the current zoom while automatic, and has a scale
 - "Recalibrate PTZ" under Setup restarts a Dahua camera's pan, tilt and zoom drive
 - The target list shows each vessel's speed
-- Panorama mode: at anchor, pictures of fixed true bearings every hour, with an option for the night (off by default)
+- Panorama mode: at anchor, pictures of fixed true bearings every hour, aimed again if the boat swings during the move, with an option for the night (off by default) and a Panorama button for one round on request
 - Man overboard: cameras aim at a man-overboard alarm and hold it, with a way back after your own commands and a white-light button (off by default)
 - Passage album: pictures at intervals under way and of vessels that come close, grouped by day (off by default)
 - Spoken warnings: collision alerts said aloud through the camera's speaker, with quiet hours (off by default)
