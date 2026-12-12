@@ -420,6 +420,17 @@ describe("webapp", () => {
     await vi.waitFor(() => expect(sent("recalibrate")).toEqual([{}]));
   });
 
+  it("tracks with all cameras when asked to", async () => {
+    // With one camera there is nothing to choose; the box still works.
+    expect(el("allcameras-row").hidden).toBe(true);
+    (el("allcameras") as HTMLInputElement).checked = true;
+    el("targets").querySelector("button")!.click();
+    await vi.waitFor(() =>
+      expect(posts.some((p) => p.path === "/track-all")).toBe(true),
+    );
+    (el("allcameras") as HTMLInputElement).checked = false;
+  });
+
   it("starts a panorama round", async () => {
     el("panorama").click();
     await vi.waitFor(() => expect(sent("panorama")).toEqual([{}]));

@@ -136,6 +136,7 @@ describe("picture routes", () => {
   it("takes pictures with write access and lets read-only users look", async () => {
     const { access } = setup();
     expect(access.get("POST /cameras/:id/pictures")).toBe("readwrite");
+    expect(access.get("POST /track-all")).toBe("readwrite");
     expect(access.get("POST /cameras/:id/panorama")).toBe("readwrite");
     expect(access.get("GET /pictures")).toBe("readonly");
     expect(access.get("GET /pictures/:date/:name")).toBe("readonly");
@@ -311,5 +312,19 @@ describe("man-overboard routes", () => {
     expect(
       (await call("POST /cameras/:id/light", "mast", { on: true })).status,
     ).toBe(409);
+  });
+});
+
+describe("track with all cameras", () => {
+  it("rejects a malformed target and answers with one result per camera", async () => {
+    const { call } = setup();
+    expect((await call("POST /track-all", undefined, {})).status).toBe(400);
+    const out = await call("POST /track-all", undefined, {
+      target: { kind: "ais", id: "urn:mrn:imo:mmsi:244060000" },
+    });
+    expect(out.status).toBe(200);
+    expect(out.body).toMatchObject({
+      results: [{ id: "mast" }, { id: "stern" }],
+    });
   });
 });
