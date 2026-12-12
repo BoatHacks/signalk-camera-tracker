@@ -50,6 +50,10 @@ The phrases are in `audio/`, made with `scripts/generate-audio.sh` (espeak-ng an
 
 Per camera, off by default (**Say collision alerts aloud**; needs **Track collision alerts** and a speaker): once for each alert and level the camera says a sentence such as "collision alarm, vessel, starboard beam, five hundred metres", at the **Camera speaker volume**. Acknowledging the alert in the collision-alert plugin stops it; where the siren is on it sounds instead. **No spoken warnings from this hour** and **until** set quiet hours (local time); this silences all spoken warnings, including alarms, so rely on the siren and the notifications then. The fragments are in `audio/fragments/`, made like the loudhailer phrases.
 
+## All cameras on one target
+
+With two or more cameras, tick **Point every camera at the target I choose** in the Targets tab, then choose a target as usual. Every camera that can turn to it follows it. A camera that cannot (the gap of its pan stop, tilt limits) waits and picks the target up by itself once it can; the message says how many cameras are tracking and which wait. Stop and Home work per camera.
+
 ## Panorama mode
 
 Per camera, off by default (**Panorama mode**): at anchor, with the camera idle, a round of pictures at fixed compass bearings every **minutes between rounds** (60), every **degrees between the directions** (60) from north, so pictures taken before and after a windy night show the same directions even though the boat swung. Directions the camera cannot turn to are skipped, and the camera goes home after each round. **At night** decides what happens in the dark: `off` takes no pictures (the default); `camera` goes on and relies on the camera's own night mode and infrared, whose reach is not known, so try it first. The **Panorama** button next to Take picture starts one round at once, also with the switch off, away from the anchor and at night, if nothing else has the camera. It is not an anchor alarm and detects nothing: you compare the pictures yourself, in the Pictures tab, which groups them by day. Mind the picture storage limits, six pictures an hour is about 50 a night.

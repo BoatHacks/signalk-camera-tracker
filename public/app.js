@@ -162,10 +162,28 @@ async function loadZoom() {
   showZoomValue(info.zoom);
 }
 
-const track = (target) =>
-  control("Starting…", async () => {
-    show(await api(path("track"), { target, zoom: zoomChoice() }));
+const track = async (target) => {
+  let summary = "";
+  await control("Starting…", async () => {
+    if (!$("allcameras").checked) {
+      show(await api(path("track"), { target, zoom: zoomChoice() }));
+      return;
+    }
+    const { results } = await api("/track-all", {
+      target,
+      zoom: zoomChoice(),
+    });
+    const on = results.filter((r) => r.outcome === "tracking").length;
+    const others = results
+      .filter((r) => r.outcome !== "tracking")
+      .map((r) => `${r.id}: ${r.message || r.outcome}`);
+    summary =
+      `${on} of ${results.length} cameras tracking` +
+      (others.length ? `. Waiting or failed: ${others.join("; ")}` : ".");
+    show(await api(path("session")));
   });
+  if (summary) say(summary);
+};
 
 function show(session) {
   $("state").textContent = stateText(session);
@@ -318,6 +336,7 @@ async function loadCameras() {
   }
   // Nothing to choose with a single camera.
   $("cameras").hidden = cameras.length < 2;
+  $("allcameras-row").hidden = cameras.length < 2;
   if (!cameras.length) {
     // Thrown rather than said: a successful action clears the message.
     throw new Error(

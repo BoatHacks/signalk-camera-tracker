@@ -29,8 +29,8 @@ describe("track with all cameras", () => {
       ["stern", "tracking"],
     ]);
     for (const id of ["mast", "stern"]) {
-      expect(t.manager.session(id).target?.id ?? ref.id).toBe(SHIP);
-      expect(t.manager.session(id).state).not.toBe("idle");
+      expect(t.manager.session(id)?.target?.kind).toBe("ais");
+      expect(t.manager.session(id)?.state).not.toBe("idle");
     }
   });
 
@@ -43,18 +43,18 @@ describe("track with all cameras", () => {
       ["stern", "tracking"],
     ]);
     expect(out[0]!.message).toMatch(/turn|reach|range/i);
-    expect(t.manager.session("mast").state).toBe("out-of-range");
+    expect(t.manager.session("mast")?.state).toBe("out-of-range");
     // The boat swings: the waiting camera picks the target up by itself.
     t.own(undefined, undefined, 180);
     await t.after(1);
     await t.after(1);
-    expect(t.manager.session("mast").state).not.toBe("out-of-range");
+    expect(t.manager.session("mast")?.state).not.toBe("out-of-range");
   });
 
   it("says so when no camera can reach it, and the cameras wait", async () => {
     const t = setup({ mounting: { panZero: 358 } });
-    t.drivers.get("stern")!.capsValue.limits.panMax = 0.5;
-    t.drivers.get("stern")!.capsValue.limits.panMin = 0;
+    t.drivers.get("stern")!.capsValue.limits.panMax = 200;
+    t.drivers.get("stern")!.capsValue.limits.panMin = 100;
     t.own(undefined, undefined, 90);
     const out = await t.manager.trackAll(ref);
     expect(out.filter((r) => r.outcome === "tracking")).toEqual([]);
@@ -65,6 +65,6 @@ describe("track with all cameras", () => {
     const t = setup();
     await t.manager.track("stern", { kind: "position", lat: 40.7, lon: 0.7 });
     await t.manager.trackAll(ref);
-    expect(t.manager.session("stern").target?.id ?? ref.id).toBe(SHIP);
+    expect(t.manager.session("stern")?.target?.kind).toBe("ais");
   });
 });

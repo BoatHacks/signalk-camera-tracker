@@ -176,6 +176,17 @@ export function registerRoutes(
     }),
   );
   write.post(
+    "/track-all",
+    running(async (m, req, res) => {
+      const request = parseTrackRequest(req.body);
+      if (!request.ok) {
+        res.status(400).json({ message: request.message });
+        return;
+      }
+      res.json({ results: await m.trackAll(request.ref, request.zoom) });
+    }),
+  );
+  write.post(
     "/cameras/:id/follow-closest",
     forCamera(async (m, id, req, res) => {
       const enabled = isRecord(req.body) ? req.body.enabled : undefined;

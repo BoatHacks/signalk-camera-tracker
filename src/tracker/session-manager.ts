@@ -152,6 +152,13 @@ export interface ZoomInfo {
 /** A lookout camera gives up on a vessel it cannot reach by this time. */
 const ACQUIRE_TIMEOUT_MS = 30_000;
 
+/** What "track with all cameras" did for one camera. */
+export interface TrackAllResult {
+  id: string;
+  outcome: "tracking" | "waiting" | "failed";
+  message?: string;
+}
+
 /** A man-overboard alarm holding a camera. */
 interface MobClaim {
   key: string;
@@ -1221,6 +1228,44 @@ export class SessionManager {
     if (zoom === undefined) delete entry.fixedZoom;
     else entry.fixedZoom = zoom;
     await this.begin(id, ref, zoom);
+  }
+
+  /**
+   * The same target on every camera. A camera that cannot turn to it waits and
+   * picks it up when it can; one that fails does not hold up the others.
+   */
+  async trackAll(ref: TargetRef, zoom?: number): Promise<TrackAllResult[]> {
+    const results: TrackAllResult[] = [];
+    for (const id of this.entries.keys()) {
+      try {
+        await this.track(id, ref, zoom);
+        await this.tick(id);
+        const snapshot = this.entry(id).tracker.snapshot();
+        if (snapshot.state === "out-of-range") {
+          const reason = snapshot.aim?.reason;
+          results.push({
+            id,
+            outcome: "waiting",
+            message: `cannot turn to it now${reason ? ` (${reason.replace(/-/g, " ")})` : ""}`,
+          });
+        } else if (["acquiring", "tracking"].includes(snapshot.state)) {
+          results.push({ id, outcome: "tracking" });
+        } else {
+          results.push({
+            id,
+            outcome: "failed",
+            message: snapshot.error ?? snapshot.state,
+          });
+        }
+      } catch (e) {
+        results.push({
+          id,
+          outcome: "failed",
+          message: e instanceof Error ? e.message : "failed",
+        });
+      }
+    }
+    return results;
   }
 
   private userTookOver(id: string): void {
