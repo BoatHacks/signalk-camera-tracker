@@ -9,7 +9,8 @@
     "dist",
     "public",
     "audio",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "docs/screenshots/"
   ],
   "scripts": {
     "build": "tsc",
@@ -66,6 +67,10 @@
     "appIcon": "./icon.png",
     "recommends": [
       "signalk-target-fusion"
+    ],
+    "screenshots": [
+      "./docs/screenshots/tracking.png",
+      "./docs/screenshots/tracking-phone.png"
     ]
   }
 }

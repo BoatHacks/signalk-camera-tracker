@@ -4,6 +4,8 @@ A Signal K server plugin that keeps boat-mounted pan-tilt-zoom (PTZ) cameras poi
 
 **Status: early development, not yet released.** The Dahua backend has been tried on a camera on a bench; nothing has been tried on a mounted camera or at sea.
 
+![The web app tracking a vessel (demo data)](docs/screenshots/tracking.png)
+
 ## What you need
 
 - Signal K server 2.x on Node 22 or later
