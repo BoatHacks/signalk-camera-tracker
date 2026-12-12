@@ -1,0 +1,9 @@
+name: SignalK Plugin CI
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+jobs:
+  plugin-ci:
+    uses: SignalK/signalk-server/.github/workflows/plugin-ci.yml@c8f0dddf76c64c1c6ace083a40a34db839817850 # v2.38.0
