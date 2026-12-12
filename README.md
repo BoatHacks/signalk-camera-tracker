@@ -2,9 +2,19 @@
 
 A Signal K server plugin that keeps boat-mounted pan-tilt-zoom (PTZ) cameras pointed at a chosen target: an AIS vessel, a radar/MARPA target (through [signalk-target-fusion](https://github.com/dirkwa/signalk-target-fusion)) or a position on the chart. It compensates for the boat's heading, roll and pitch, and zooms to fit the target.
 
-**Status: early development, not yet released.** The Dahua backend has been tried on a camera on a bench; nothing has been tried on a mounted camera or at sea.
+**Status: early development.** 0.1.x is on npm. The Dahua backend has been tried on a camera on a bench, with its speaker and white light; nothing has been tried on a mounted camera or at sea. Read the [user manual](USER_MANUAL.md) for how to use it.
 
 ![The web app tracking a vessel (demo data)](docs/screenshots/tracking.png)
+
+## Install
+
+From the Signal K **Appstore** (search for "Camera Tracker"), or in the server's data directory:
+
+```sh
+npm install signalk-camera-tracker
+```
+
+Then restart the server and enable the plugin under **Server → Plugin Config → Camera Tracker**.
 
 ## What you need
 
@@ -15,13 +25,15 @@ A Signal K server plugin that keeps boat-mounted pan-tilt-zoom (PTZ) cameras poi
 
 ## What it does
 
-- Tracks one target per camera, for any number of cameras
-- **Webapp** (Webapps → Camera Tracker): picture, target list, track / stop / home, manual moves, live zoom, mounting calibration, PTZ recalibration (Dahua)
+- Tracks one target per camera, for any number of cameras, or the same target on every camera at once (cameras that cannot turn to it wait)
+- **Webapp** (Webapps → Camera Tracker): live picture, target list, what is in view, track / stop / home, view buttons (ahead, starboard, astern, port and your own), manual moves, live zoom, mounting calibration, PTZ recalibration (Dahua)
 - **Freeboard-SK extension**: the webapp as a side panel (no picture downloads there), "Point camera here" on vessels and chart points, and a field-of-view overlay (needs a Freeboard-SK that supports [plotter extensions](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md)). Freeboard hides the extension's button until **Show Toolbars** (top right) is on.
 - Returns to a home preset when the target stays lost
-- **Always follow the closest vessel** (per camera, in Plugin Config and the webapp) or a **lookout round** over the vessels nearby
-- Routes: `POST /cameras/<id>/lookout {enabled}` and `POST /cameras/<id>/lookout/next`
-- **Collision alerts** (off by default): tracks the vessel that raises one, and can sound the camera's siren
+- Automatic behaviours, each off by default and switched on per camera: follow the closest vessel, a lookout round, collision alerts (with siren and spoken warnings), man overboard, passage album, panorama mode
+- Loudhailer: recorded phrases through the camera's speaker (Dahua)
+- Saved pictures with EXIF, and an optional caption on the camera's own picture
+
+Which behaviour wins when several want the same camera, and every setting, are in the [user manual](USER_MANUAL.md).
 
 The webapp and the Freeboard panel are written for Chromium 69 (Navico and B&G displays) and newer; they have not been tried on such a display.
 
@@ -107,15 +119,19 @@ Route for what is in view: `GET /cameras/<id>/in-view` (vessels, radar targets a
 
 Routes for views: `GET /cameras/<id>/views`, `POST /cameras/<id>/views/<name>/go` (`ahead`, `starboard`, `astern`, `port` or a saved name), and, for administrators, `POST /cameras/<id>/views {name}` and `POST .../views/<name>/delete`.
 
+Routes for the automatic behaviours: `POST /track-all {target, zoom}` (the same target on every camera; answers with `tracking`, `waiting` or `failed` for each), `POST /cameras/<id>/panorama` (one panorama round), `POST /cameras/<id>/mob/resume`, `POST /cameras/<id>/light {on}` (only during a man-overboard alarm), `POST /cameras/<id>/follow-closest {enabled}`, `POST /cameras/<id>/lookout {enabled}` and `POST /cameras/<id>/lookout/next`.
+
 Routes for pictures: `POST /cameras/<id>/pictures`, `GET /pictures[?before=<id>]`, `GET /pictures/<date>/<name>`, `POST .../keep {keep}`, `POST .../delete`.
 
-Published paths: `sensors.cameraTracker.<id>.state | targetId | pan | tilt | zoom | bearing | range | collisionAlert` (angles in radians), and `notifications.sensors.cameraTracker.<id>` when a target is lost or out of reach or the camera fails.
+Published paths: `sensors.cameraTracker.<id>.state | targetId | pan | tilt | zoom | bearing | range | collisionAlert | manOverboard` (angles in radians), and `notifications.sensors.cameraTracker.<id>` when a target is lost or out of reach or the camera fails.
 
 REST routes are under `/plugins/signalk-camera-tracker/`, listed in [SPEC.md](SPEC.md) §6.1.
 
 ## Known limits
 
 - No video stream: the webapp shows snapshots, about one a second.
+- Man overboard aims at a fixed position; it does not find the person and does not allow for drift.
+- Speaker, siren and light are known to work on one Dahua model only.
 - A Dahua move in flight cannot be interrupted, so long slews are made in 30° steps and a stop can take about 2 s.
 - ONVIF position feedback is not used; arrival is estimated.
 - Heading and attitude that update about once a second limit how steady a long zoom can be.
@@ -133,6 +149,7 @@ npm run format    # fix formatting and lint issues
 
 Tests against a real camera run only with `CAMERA_HW=1` (see `test/hardware/`). Camera and Signal K credentials never go into the repository.
 
+- [USER_MANUAL.md](USER_MANUAL.md): how to set it up and use it
 - [SPEC.md](SPEC.md): what it does and why
 - [ARCHITECTURE.md](ARCHITECTURE.md): how it is built
 - [docs/plans/](docs/plans/README.md): milestones and implementation plans

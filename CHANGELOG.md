@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.1
+
+- User manual (`USER_MANUAL.md`), and a README brought up to date: install steps, all automatic behaviours, the newer routes, known limits
+- Screenshots of the web app for the plugin registry
+- Release workflow that publishes to npm with trusted publishing, and the Signal K plugin CI workflow
+- The web tests run on Node 26 as well
+
+## 0.1.0
 
 - Track AIS vessels, fused radar targets and positions with ONVIF or Dahua PTZ cameras, compensating for heading, roll and pitch
 - Signal K PUT handlers, deltas, notifications and REST routes
