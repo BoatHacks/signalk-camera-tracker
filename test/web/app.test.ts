@@ -382,7 +382,7 @@ describe("webapp", () => {
     el("showvideo").click();
     expect(el("videocard").hidden).toBe(true);
     expect(el("state").parentElement).toBe(el("view"));
-    expect(localStorage.getItem("cameraTracker.video")).toBe("off");
+    expect(window.localStorage.getItem("cameraTracker.video")).toBe("off");
     el("showvideo").click();
     expect(el("videocard").hidden).toBe(false);
     expect(el("state").parentElement!.contains(el("video"))).toBe(true);

@@ -42,7 +42,7 @@ beforeAll(async () => {
   (
     window as unknown as { happyDOM: { setURL(url: string): void } }
   ).happyDOM.setURL("http://boat/signalk-camera-tracker/index.html?panel");
-  localStorage.setItem("cameraTracker.camera", "stern");
+  window.localStorage.setItem("cameraTracker.camera", "stern");
   const html = readFileSync("public/index.html", "utf8");
   document.body.innerHTML = /<body>([\s\S]*)<\/body>/
     .exec(html)![1]!
