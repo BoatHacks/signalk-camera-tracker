@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Video of collision alerts: from when a camera responds until 15 s after it lets go, the main stream is copied into files of ten minutes with sound, kept to a disk limit (5 GB by default, oldest first); a Videos list in the Pictures tab (off by default; needs ffmpeg and a Dahua camera)
+
 ## 0.1.1
 
 - User manual (`USER_MANUAL.md`), and a README brought up to date: install steps, all automatic behaviours, the newer routes, known limits

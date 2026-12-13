@@ -83,6 +83,12 @@ The Manual tab offers **Ahead**, **Starboard**, **Astern** and **Port**: each po
 
 Whatever way the camera got there, the Targets tab lists the vessels, radar targets and waypoints inside its picture from left to right, each with its range, bearing and place across the picture (0 to 1); tapping one tracks it. The middle of the picture is worked out from the camera's pan, tilt and zoom, the mounting, and own heading, roll and pitch, as the inverse of the aiming calculation. A place counts as in view when it is within half the horizontal field of view (plus 2°) and half the vertical one (plus 3°, from the camera's height and the range, taking targets at the waterline); the picture is taken as 16 by 9. It cannot know about a headland or a boat in the way.
 
+### 3.15 Video of a collision alert
+
+A per-camera switch (Plugin Config, off by default) that needs collision-alert tracking, a camera whose stream the plugin can open (Dahua) and `ffmpeg` on the computer. From the moment the camera responds to a collision alert until 15 s after it lets go of it, the camera's main stream is copied (no re-encoding; video as it is, the camera's sound converted to AAC) into files of ten minutes each, `videos/<UTC date>/<UTC time>-<camera>-<number>.mp4` in the plugin's data directory, next to an account of the recording in `<UTC time>-<camera>.json`: start and end, camera, alert level, target, CPA, TCPA and own position at the start. The camera holds its target for 30 s after an alert clears, so a recording ends about 45 s after the alert itself; an alert that returns inside the 15 s continues the same recording. Files are fragmented mp4, so one cut short by a crash or a power loss still plays; at the next start its account is closed. Nothing runs before an alert (no pre-roll). The camera's caption (§3.5) is part of its video, so a recording shows the state, name, range, bearing, speed, CPA and TCPA throughout.
+
+All videos together are kept to a limit (default 5 GB, 0.1 to 500): the oldest recordings are deleted first, never one that is running, separate from the limit of the pictures. If ffmpeg is missing, cannot reach the stream or stops, the problem is reported once, shown in the plugin status, and ffmpeg is started again every 30 s while the alert lasts; tracking is never held up. The state of a camera that records carries `recording`, and the webapp says "(recording video)". Routes: `GET /videos?before=` (newest first), `GET /videos/<date>/<file>` (plays or downloads, with ranges) and `POST /videos/<date>/<recording>/delete` (not while it runs). The Pictures tab lists them with a download for each file; it plays one in the page where the browser can play HEVC. The stream address holds the camera's login and is on ffmpeg's command line, so other users of the same computer can see it in the process list; it is taken out of every message and log line. The sound of the camera's microphone is recorded.
+
 ### 3.14 Track with all cameras
 
 `POST /track-all` (same body as `/cameras/:id/track`) points every camera at the same target, and the webapp has a box "Point every camera at the target I choose" (shown with two or more cameras) that sends the target choices there. Each camera is handled for itself: one that can turn to the target tracks it; one that cannot (pan dead zone, tilt limits) is `out-of-range`, **waits** where it is and picks the target up by itself when it can, as with a single camera; one that fails does not hold up the others. The answer lists `tracking`, `waiting` or `failed` per camera, with a reason, and the webapp says "2 of 3 cameras tracking". It takes cameras from what they were doing, like a single track. If no camera can reach the target they all wait and the answer says so. There is no automatic choice of a primary camera.
@@ -133,7 +139,7 @@ Signal K PUT handlers on `vessels.self` (names provisional):
 - `sensors.cameraTracker.<cameraId>.track` — value `{ "target": { "kind": "ais"|"fused"|"position", "id": "...", "position": {...} }, "zoom": "auto"|<0..1> }`.
 - `sensors.cameraTracker.<cameraId>.stop`
 - `sensors.cameraTracker.<cameraId>.home`
-- Plugin REST routes under `/plugins/signalk-camera-tracker/`: `GET /cameras`, `GET /cameras/:id/session`, `GET /cameras/:id/loudhailer`, `POST /cameras/:id/speak {phrase}`, `POST /cameras/:id/speak/stop`, `GET /targets` (candidates, with speed over ground where reported), `GET /cameras/:id/snapshot`, `GET /cameras/:id/zoom`, `POST /cameras/:id/track|stop|home|move|zoom|follow-closest`, `POST /cameras/:id/recalibrate|calibrate-offset` (admin only). A zoom set by hand holds for every target until automatic zoom is switched back on. While recalibrating, tracking waits and manual moves are refused. A manual `move` stops by itself after 1.5 s unless renewed. Reading needs read access and control needs write access, on servers that support per-route access levels; older servers keep all of them admin-only.
+- Plugin REST routes under `/plugins/signalk-camera-tracker/`: `GET /cameras`, `GET /cameras/:id/session`, `GET /cameras/:id/loudhailer`, `POST /cameras/:id/speak {phrase}`, `POST /cameras/:id/speak/stop`, `GET /targets` (candidates, with speed over ground where reported), `GET /cameras/:id/snapshot`, `GET /videos`, `GET /videos/:date/:name`, `POST /videos/:date/:name/delete`, `GET /cameras/:id/zoom`, `POST /cameras/:id/track|stop|home|move|zoom|follow-closest`, `POST /cameras/:id/recalibrate|calibrate-offset` (admin only). A zoom set by hand holds for every target until automatic zoom is switched back on. While recalibrating, tracking waits and manual moves are refused. A manual `move` stops by itself after 1.5 s unless renewed. Reading needs read access and control needs write access, on servers that support per-route access levels; older servers keep all of them admin-only.
 
 ### 6.2 Events / Streaming
 
@@ -175,7 +181,7 @@ Global settings and their defaults (agreed 2026-12-07; all adjustable):
 
 Per camera "caption" (off) writes the caption of §3.5. Per camera "view down angle" (20°) is the tilt of the view buttons of §3.7.
 
-Collision alerts (off until switched on): per camera "track" and "siren"; globally the lowest level that triggers (`alarm`) and the siren duration (3 s, 1 to 10 s).
+Collision alerts (off until switched on): per camera "track", "siren" and "record video" (§3.15); a global limit for all videos (5 GB); globally the lowest level that triggers (`alarm`) and the siren duration (3 s, 1 to 10 s).
 
 The dead-band and zoom fill fraction are the least certain and should be tuned against real video.
 
@@ -195,7 +201,7 @@ The dead-band and zoom fill fraction are the least certain and should be tuned a
 
 - Several simultaneous targets per camera (e.g. the camera alternating between targets).
 - Camera video analytics (the camera's own auto-tracking) as a fallback.
-- Video recording on events.
+- Video recording on events other than collision alerts, and a short buffer before the alert.
 - Focus-based range estimates.
 - Horizon overlay on the video.
 

@@ -57,6 +57,8 @@ export interface TrackerSnapshot {
   fixedZoom?: number;
   /** The camera's picture carries a caption saying what it is doing. */
   captioned?: boolean;
+  /** Video of a collision alert is being recorded. */
+  recording?: boolean;
   /** The camera is restarting its PTZ drive and takes no moves. */
   recalibrating?: boolean;
   updatedAt: number;

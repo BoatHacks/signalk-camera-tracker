@@ -164,6 +164,12 @@ describe("stateText", () => {
     expect(stateText({ state: "idle", panorama: true })).toBe("panorama round");
   });
 
+  it("says when it records video of an alert", () => {
+    expect(
+      stateText({ state: "tracking", collisionAlert: true, recording: true }),
+    ).toBe("COLLISION ALERT: tracking (recording video)");
+  });
+
   it("says when a collision alert drives the camera", () => {
     expect(stateText({ state: "tracking", collisionAlert: true })).toBe(
       "COLLISION ALERT: tracking",

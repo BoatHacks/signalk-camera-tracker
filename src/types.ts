@@ -65,6 +65,8 @@ export interface CameraConfig {
   siren?: boolean;
   /** Save pictures of a collision alert. */
   pictureAlerts?: boolean;
+  /** Record video of a collision alert. */
+  alertVideo?: boolean;
   /** Degrees below horizontal for the view buttons (default 20). */
   viewDownAngle?: number;
   /** The loudhailer: recorded phrases through the camera's speaker. */
@@ -133,6 +135,7 @@ export interface PluginSettings {
   sirenSeconds: number;
   pictureMaxGigabytes: number;
   pictureMaxDays: number;
+  videoMaxGigabytes: number;
 }
 
 export type SessionState =

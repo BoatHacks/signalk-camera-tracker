@@ -441,6 +441,12 @@ export class DahuaDriver implements CameraDriver {
     });
   }
 
+  streamUrl(): string {
+    const login = `${encodeURIComponent(this.config.user)}:${encodeURIComponent(this.config.password)}`;
+    const host = this.opts.rtspHost ?? new URL(this.base).hostname;
+    return `rtsp://${login}@${host}:${this.opts.rtspPort ?? 554}/cam/realmonitor?channel=1&subtype=0`;
+  }
+
   async hasSiren(): Promise<boolean> {
     return SIREN_MODELS.has(await this.model());
   }

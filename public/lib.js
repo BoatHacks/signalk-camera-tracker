@@ -293,6 +293,7 @@ export function stateText(session) {
   if (session.recalibrating) text = "recalibrating";
   if (session.panorama) text = "panorama round";
   if (session.collisionAlert) text = `COLLISION ALERT: ${text}`;
+  if (session.recording) text = `${text} (recording video)`;
   return session.attitude && session.attitude !== "ok"
     ? `${text} (no roll/pitch correction)`
     : text;

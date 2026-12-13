@@ -136,6 +136,21 @@ describe("mergeSettings cameras", () => {
     });
   });
 
+  it("has video of collision alerts off, with 5 GB of room, within bounds", () => {
+    const one = (extra: object) =>
+      mergeSettings({ cameras: [{ ...valid, ...extra }] }).settings.cameras[0]!;
+    expect(one({}).alertVideo).toBe(false);
+    expect(one({ alertVideo: true }).alertVideo).toBe(true);
+    expect(one({ alertVideo: "yes" }).alertVideo).toBe(false);
+    expect(mergeSettings({}).settings.videoMaxGigabytes).toBe(5);
+    expect(
+      mergeSettings({ videoMaxGigabytes: 0 }).settings.videoMaxGigabytes,
+    ).toBe(0.1);
+    expect(
+      mergeSettings({ videoMaxGigabytes: 9999 }).settings.videoMaxGigabytes,
+    ).toBe(500);
+  });
+
   it("has man-overboard tracking off by default", () => {
     const one = (extra: object) =>
       mergeSettings({ cameras: [{ ...valid, ...extra }] }).settings.cameras[0]!;

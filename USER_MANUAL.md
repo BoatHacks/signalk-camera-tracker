@@ -82,7 +82,7 @@ Type a latitude and longitude in decimal degrees and press **Track position**. T
 
 ### 5.6 Pictures tab
 
-The pictures saved on the server, grouped by day, newest first. Each can be **kept** (protected from automatic deletion), downloaded or deleted. See section 7.
+The pictures saved on the server, grouped by day, newest first. Each can be **kept** (protected from automatic deletion), downloaded or deleted. See section 7. Below them, **Video of collision alerts** lists the recordings (section 6.3): time, camera, alert level, target, closest approach, length and size, with a download for each ten-minute file, and a player where your browser can play the video. A recording that is still running cannot be deleted.
 
 ### 5.7 Manual tab
 
@@ -119,6 +119,7 @@ The plugin does not work out collision risk. It reacts to `notifications.navigat
 
 - **Track the vessel that raises a collision alert**: the camera takes the alerting vessel, also from a target you chose. 30 seconds after the alert clears it returns to your earlier target, or to its home preset. Stop, Home, a manual move or a new target win over every alert raised at that moment, until it clears or rises to a higher level. **Lowest collision-alert level that cameras respond to** sets the threshold.
 - **Save pictures of a collision alert**: one picture when the camera reaches the vessel and another 30 seconds later.
+- **Record video of a collision alert**: needs `ffmpeg` on the server and a Dahua camera. It records from when the camera responds until 15 seconds after it lets go (the camera holds its target 30 seconds after the alert clears, so about 45 seconds after the alert itself), in files of ten minutes, with the camera's sound. Switch on the caption for the camera as well and each recording shows the state, name, range, bearing, speed, CPA and TCPA. **Most disk space for video (GB)** (default 5) deletes the oldest recordings first, and never one that is running. Roughly 15 to 30 MB a minute for a 2560 x 1440 stream, so 5 GB holds a few hours. If ffmpeg is missing or cannot reach the camera the plugin says so in its status and tries again every 30 seconds while the alert lasts; tracking carries on. The recording holds what the microphone hears.
 - **Sound the siren on a collision alert (very loud)**: only on camera models known to have a siren. It sounds once per alert for the time set in **Siren duration** (default 3 s). Acknowledging or silencing the alert stops it. It is very loud even at low volume, and plays the sound selected on the camera.
 - **Say collision alerts aloud through the camera's speaker** (spoken warnings): once for each alert and level the camera says a sentence such as "collision alarm, vessel, starboard beam, five hundred metres". Acknowledging the alert stops it. **No spoken warnings from this hour … until this hour** sets quiet hours in local time; they silence every spoken warning, including alarms, so rely on the siren and the notifications then. Man-overboard alarms are said even in quiet hours.
 
@@ -194,6 +195,7 @@ The web app and the Freeboard panel are written for Chromium 69 (Navico and B&G 
 | Track the vessel that raises a collision alert | off     | Section 6.3                                                                        |
 | Sound the siren on a collision alert           | off     | Very loud                                                                          |
 | Save pictures of a collision alert             | off     | One on arrival, one 30 s later                                                     |
+| Record video of a collision alert              | off     | Section 6.3; needs ffmpeg                                                          |
 | Write a caption onto the picture               | off     | Section 6.4                                                                        |
 | Loudhailer                                     | off     | Section 6.5                                                                        |
 | Camera speaker volume                          | 30      | 1 to 100                                                                           |
@@ -227,6 +229,7 @@ The web app and the Freeboard panel are written for Chromium 69 (Navico and B&G 
 | No spoken warnings from this hour … until                                                 |                             |
 | Siren duration on a collision alert (s)                                                   | 3                           |
 | Most disk space for pictures (GB), delete pictures older than (days)                      | 2 GB, 90 days               |
+| Most disk space for video (GB)                                                            | 5 GB                        |
 | Lowest collision-alert level that cameras respond to                                      |                             |
 | Resume tracking after a restart                                                           |                             |
 
@@ -252,4 +255,6 @@ The plugin's own help text for each setting, and the allowed range of each numbe
 - The siren and the speaker can be very loud. Try them with the volume low.
 - The camera password is stored in plain text in the plugin's configuration. Use a camera account with limited rights.
 - Pictures contain your position and navigation data. Think before you share them.
+- Video of an alert includes the camera microphone's sound, so it can hold what people aboard say.
+- The camera's login is on the command line of the recording program, where other users of the same computer can see it.
 - Camera credentials and Signal K logins never belong in a public place.

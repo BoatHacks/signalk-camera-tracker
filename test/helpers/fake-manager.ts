@@ -1,6 +1,7 @@
 import { mergeSettings } from "../../src/config.js";
 import {
   SessionManager,
+  type SessionManagerDeps,
   type SessionStore,
 } from "../../src/tracker/session-manager.js";
 import { offsetPosition } from "../../src/geometry/earth.js";
@@ -52,6 +53,8 @@ export function makeManager(
     viewStore?: SessionStore;
     waypoints?: { listResources(q: object): Promise<Record<string, unknown>> };
     pictureDir?: string;
+    videoDir?: string;
+    videoSpawn?: SessionManagerDeps["videoSpawn"];
     /** Extra settings for the camera "mast". */
     mast?: Record<string, unknown>;
     settings?: Record<string, unknown>;
@@ -141,6 +144,8 @@ export function makeManager(
     ...(over.viewStore && { viewStore: over.viewStore }),
     ...(over.waypoints && { waypoints: over.waypoints }),
     ...(over.pictureDir && { pictureDir: over.pictureDir }),
+    ...(over.videoDir && { videoDir: over.videoDir }),
+    ...(over.videoSpawn && { videoSpawn: over.videoSpawn }),
     // The test machine's disk must not matter.
     freeBytes: () => Promise.resolve(1e12),
     ...(over.onProblem && { onProblem: over.onProblem }),

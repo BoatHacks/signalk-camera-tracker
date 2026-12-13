@@ -57,13 +57,17 @@ camera's own video, so every clip carries state, name, range, bearing, speed, CP
 
 ## Implementation Steps
 
-- [ ] Recorder with fake ffmpeg and tests
-- [ ] Driver stream address (Dahua)
-- [ ] Hook into alert response, tail and resume
-- [ ] Quota and cleanup
-- [ ] Settings (switch, quota)
-- [ ] Routes and webapp list
-- [ ] SPEC, README, USER_MANUAL, CHANGELOG
+- [x] Recorder with fake ffmpeg and tests
+- [x] Driver stream address (Dahua)
+- [x] Hook into alert response, tail and resume
+- [x] Quota and cleanup
+- [x] Settings (switch, quota)
+- [x] Routes and webapp list
+- [x] SPEC, README, USER_MANUAL, CHANGELOG
+
+## Built
+
+As decided, with two differences found on the way. ffmpeg cannot read the stream address from a file, so the camera's login is on its command line (visible to other users of the computer); it is taken out of every message. The camera holds its target 30 s after an alert clears, so a recording ends about 45 s after the alert (30 s hold, then the 15 s tail). Not yet tried on the camera in a real alert.
 
 ## Open
 

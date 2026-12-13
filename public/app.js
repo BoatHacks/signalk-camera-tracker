@@ -592,6 +592,88 @@ function showPictures(more) {
   });
 }
 
+/** A video of an alert: playable here where the browser can play it. */
+function videoRow(video) {
+  const item = document.createElement("li");
+  const first = video.files[0];
+  const url = (file) => `${API}/videos/${file}`;
+  const probe = document.createElement("video");
+  const playable =
+    probe.canPlayType &&
+    probe.canPlayType('video/mp4; codecs="hvc1.1.6.L153.B0, mp4a.40.2"') !== "";
+  if (playable) {
+    probe.controls = true;
+    probe.preload = "none";
+    probe.src = url(first);
+    item.appendChild(probe);
+  }
+  const text = document.createElement("p");
+  const start = Date.parse(video.start);
+  const when = `${formatDate(start, clockOffset)} ${formatClock(start, clockOffset)}`;
+  const length = video.end
+    ? `${Math.max(1, Math.round((Date.parse(video.end) - start) / 60000))} min`
+    : video.running
+      ? "recording"
+      : "";
+  const range = video.cpa === undefined ? "" : `CPA ${Math.round(video.cpa)} m`;
+  text.textContent = [
+    when,
+    video.camera,
+    video.level,
+    video.target,
+    range,
+    length,
+    `${(video.bytes / 1048576).toFixed(0)} MB`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  item.appendChild(text);
+  const actions = document.createElement("div");
+  actions.className = "actions";
+  // The panel cannot download.
+  if (!embedded) {
+    for (const [index, file] of video.files.entries()) {
+      const download = document.createElement("a");
+      download.className = "button";
+      download.href = url(file);
+      download.setAttribute("download", file.split("/")[1]);
+      download.textContent =
+        video.files.length > 1 ? `Download part ${index + 1}` : "Download";
+      actions.appendChild(download);
+    }
+  }
+  if (!video.running) {
+    const remove = pictureAction("Delete", () => {
+      const again = "Tap again to delete";
+      if (!confirmed(remove, "Delete this video?", again)) return;
+      void attempt(async () => {
+        await api(`/videos/${video.id}/delete`, {});
+        item.remove();
+      });
+    });
+    actions.appendChild(remove);
+  }
+  item.appendChild(actions);
+  return item;
+}
+
+let oldestVideo;
+
+function showVideos(more) {
+  return attempt(async () => {
+    const before = more && oldestVideo;
+    const page = await api(
+      before ? `/videos?before=${encodeURIComponent(before)}` : "/videos",
+    );
+    const list = $("videos");
+    if (!before) list.textContent = "";
+    for (const video of page) list.appendChild(videoRow(video));
+    if (page.length) oldestVideo = page[page.length - 1].id;
+    $("oldervideos").hidden = page.length < PAGE;
+    $("videosheading").hidden = list.children.length === 0;
+  });
+}
+
 function selectTab(name) {
   endJog();
   for (const tab of TABS) {
@@ -599,7 +681,10 @@ function selectTab(name) {
     $(`panel-${tab}`).hidden = tab !== name;
   }
   if (name === "waypoints") showWaypoints();
-  if (name === "pictures") void showPictures();
+  if (name === "pictures") {
+    void showPictures();
+    void showVideos();
+  }
   if (name === "manual" || name === "setup") void attempt(loadViews);
   if (name === "loudhailer") void attempt(loadLoudhailer);
 }
@@ -755,6 +840,7 @@ $("panorama").onclick = () =>
     show(await api(path("panorama"), {})),
   );
 $("olderpictures").onclick = () => showPictures(true);
+$("oldervideos").onclick = () => showVideos(true);
 $("saveview").onclick = () => {
   const name = $("viewname").value.trim();
   if (!name) {

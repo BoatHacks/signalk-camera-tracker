@@ -28,9 +28,12 @@ function setup(started = true) {
     body?: unknown,
     more: Record<string, string> = {},
   ) {
-    const out: { status: number; body?: unknown; type?: string } = {
-      status: 200,
-    };
+    const out: {
+      status: number;
+      body?: unknown;
+      type?: string;
+      file?: string;
+    } = { status: 200 };
     const res = {
       status(code: number) {
         out.status = code;
@@ -45,6 +48,9 @@ function setup(started = true) {
       },
       send(value: unknown) {
         out.body = value;
+      },
+      sendFile(path: string) {
+        out.file = path;
       },
     };
     await routes.get(route)!(
@@ -142,6 +148,30 @@ describe("picture routes", () => {
     expect(access.get("GET /pictures/:date/:name")).toBe("readonly");
     expect(access.get("POST /pictures/:date/:name/keep")).toBe("readwrite");
     expect(access.get("POST /pictures/:date/:name/delete")).toBe("readwrite");
+  });
+
+  it("lists, plays and deletes videos, reading for everyone and deleting with write access", async () => {
+    const { access, call } = setup();
+    expect(access.get("GET /videos")).toBe("readonly");
+    expect(access.get("GET /videos/:date/:name")).toBe("readonly");
+    expect(access.get("POST /videos/:date/:name/delete")).toBe("readwrite");
+    // Nowhere to keep video: an empty list, and nothing to find.
+    expect((await call("GET /videos")).body).toEqual([]);
+    const gone = await call("GET /videos/:date/:name", undefined, undefined, {
+      date: "2026-12-01",
+      name: "100000-mast-000.mp4",
+    });
+    expect(gone.status).toBe(404);
+    const none = await call(
+      "POST /videos/:date/:name/delete",
+      undefined,
+      {},
+      {
+        date: "2026-12-01",
+        name: "100000-mast",
+      },
+    );
+    expect(none.status).toBe(404);
   });
 
   it("says so when there is nowhere to keep pictures", async () => {

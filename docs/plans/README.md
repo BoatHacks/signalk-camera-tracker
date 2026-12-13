@@ -43,7 +43,7 @@ has to exist first. Anchor watch ([M22](m22-anchor-watch.md)) and tap the chart 
 | M23 | ✅ [Neighbour check (panorama mode)](m23-neighbour-check.md) | M20   |
 | M24 | ✅ [Spoken warnings](m24-spoken-warnings.md)                 |       |
 | M25 | ✅ [Loudhailer](m25-loudhailer.md)                           | M24   |
-| M26 | [Video of a collision alert](m26-alert-video.md)             | M20   |
+| M26 | ✅ [Video of a collision alert](m26-alert-video.md)          | M20   |
 
 ## Open questions that gate milestones (SPEC §13)
 

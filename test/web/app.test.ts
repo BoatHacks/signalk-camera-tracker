@@ -45,6 +45,7 @@ function reply(path: string, body: unknown): unknown {
     const applied = (body as { apply: boolean }).apply;
     return { panZero: 12.34, tiltError: 0.2, range: 900, applied };
   }
+  if (path.startsWith("/videos") && body === undefined) return videoList;
   if (path.startsWith("/pictures") && body === undefined) {
     return pictureList;
   }
@@ -105,6 +106,7 @@ const onePicture = [
   },
 ];
 let pictureList: unknown[] = onePicture;
+let videoList: unknown[] = [];
 
 const loudhailer: { enabled: boolean; speaking?: string; phrases: unknown[] } =
   {
@@ -458,6 +460,50 @@ describe("webapp", () => {
     await vi.waitFor(() =>
       expect(el("pictures").querySelector("img")).toBeNull(),
     );
+  });
+
+  it("lists the videos of alerts, with a download for each file and a delete", async () => {
+    videoList = [
+      {
+        id: "2026-12-09/150000-mast",
+        camera: "mast",
+        start: "2026-12-09T15:00:00.000Z",
+        end: "2026-12-09T15:26:00.000Z",
+        level: "alarm",
+        target: "vessels.244060000",
+        cpa: 85.4,
+        running: false,
+        bytes: 52_428_800,
+        files: [
+          "2026-12-09/150000-mast-000.mp4",
+          "2026-12-09/150000-mast-001.mp4",
+          "2026-12-09/150000-mast-002.mp4",
+        ],
+      },
+    ];
+    el("tab-pictures").click();
+    await vi.waitFor(() =>
+      expect(el("videos").querySelector("li")).not.toBeNull(),
+    );
+    const text = el("videos").textContent;
+    expect(text).toContain("mast · alarm · vessels.244060000 · CPA 85 m");
+    expect(text).toContain("26 min · 50 MB");
+    expect(el("videosheading").hidden).toBe(false);
+    const links = Array.from(el("videos").querySelectorAll("a")).map((a) =>
+      a.getAttribute("href"),
+    );
+    expect(links).toEqual([
+      "/plugins/signalk-camera-tracker/videos/2026-12-09/150000-mast-000.mp4",
+      "/plugins/signalk-camera-tracker/videos/2026-12-09/150000-mast-001.mp4",
+      "/plugins/signalk-camera-tracker/videos/2026-12-09/150000-mast-002.mp4",
+    ]);
+    vi.spyOn(window, "confirm").mockReturnValueOnce(true);
+    el("videos").querySelector<HTMLButtonElement>("button")!.click();
+    await vi.waitFor(() => expect(el("videos").querySelector("li")).toBeNull());
+    expect(posts.at(-1)).toMatchObject({
+      path: "/videos/2026-12-09/150000-mast/delete",
+    });
+    videoList = [];
   });
 
   it("groups the pictures by day, with a heading for each", async () => {

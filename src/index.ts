@@ -211,6 +211,7 @@ export default function plugin(app: App): Plugin {
           },
         }),
         pictureDir: join(app.getDataDirPath(), "snapshots"),
+        videoDir: join(app.getDataDirPath(), "videos"),
         software: `${PLUGIN_ID} ${VERSION}`,
         saveMounting: (camera) =>
           saveCamera(config, camera.id, (saved) => {

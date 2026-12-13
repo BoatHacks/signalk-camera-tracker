@@ -111,6 +111,11 @@ export interface CameraDriver {
    * Resolves when the camera has finished, which can take a minute.
    */
   restartPtz?(): Promise<void>;
+  /**
+   * Where the camera's main video stream is, with the login in it; for
+   * recording. Absent where the driver cannot say.
+   */
+  streamUrl?(): string | undefined;
   info?(): Promise<CameraInfo>;
   /** Note what writing a caption will change. */
   captionPrepare?(): Promise<CaptionMemo>;

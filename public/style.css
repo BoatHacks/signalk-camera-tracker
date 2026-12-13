@@ -333,15 +333,18 @@ button.primary {
   object-fit: cover;
   background: #000;
 }
-#pictures li {
+#pictures li,
+#videos li {
   margin-bottom: 1rem;
 }
-#pictures p {
+#pictures p,
+#videos p {
   margin: 0.3rem 0;
   font-size: 0.8rem;
 }
 /* The picture list's buttons are ordinary buttons, not list entries. */
-#pictures li button {
+#pictures li button,
+#videos li button {
   flex-direction: row;
   justify-content: center;
   align-items: center;
@@ -352,7 +355,8 @@ button.primary {
   text-transform: uppercase;
   font-size: 0.8rem;
 }
-#pictures li button[aria-pressed="true"] {
+#pictures li button[aria-pressed="true"],
+#videos li button[aria-pressed="true"] {
   background: var(--theme-color);
   color: var(--bg-base);
 }
@@ -690,4 +694,10 @@ li button:active span {
   font-weight: 700;
   padding: 0.5rem 0.7rem;
   margin-bottom: 0.5rem;
+}
+
+#videos video {
+  display: block;
+  width: 100%;
+  background: #000;
 }

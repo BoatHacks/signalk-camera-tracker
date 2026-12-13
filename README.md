@@ -80,6 +80,10 @@ Per camera, off by default (**Aim at a man-overboard alarm**): when a man-overbo
 
 Per camera, off by default (**Passage album**): while the boat is under way (faster than **under way means faster than**, 1.5 knots) a picture every **minutes between pictures** (15), and a picture of each vessel closer than **picture of each vessel closer than** (500 m), once per **each vessel once in** (12 hours). An idle camera aims at the vessel, takes the picture and goes home; a camera following the closest vessel just takes the one it is looking at. It never takes the camera from you, from a collision alert or from the lookout round, and takes nothing at night (`environment.mode` is `night`). Set an interval or range to 0 to leave that part out. The Pictures tab groups the pictures by day. The usual limits on picture storage apply, so a long passage drops the oldest unkept pictures.
 
+## Video of a collision alert
+
+Switch on **Record video of a collision alert** for a camera (needs tracking of collision alerts, a Dahua camera and `ffmpeg` installed on the server). From when the camera responds to an alert until 15 s after it lets go, the main stream is copied into files of ten minutes in `videos/` of the plugin's data directory, with the camera's sound. A caption written onto the picture is part of the video. **Most disk space for video** (default 5 GB) deletes the oldest recordings first. The Pictures tab lists them for download and playback; routes `GET /videos`, `GET /videos/<date>/<file>` and `POST /videos/<date>/<recording>/delete`. The camera's login is on ffmpeg's command line, visible to other users of the same computer.
+
 ## Pictures
 
 **Take picture** saves what the camera sees on the Signal K server; **Save pictures of a collision alert** (per camera, off) takes one when the camera reaches the vessel and one 30 s later. The **Pictures** tab shows them, with keep, download and delete.
@@ -129,7 +133,7 @@ REST routes are under `/plugins/signalk-camera-tracker/`, listed in [SPEC.md](SP
 
 ## Known limits
 
-- No video stream: the webapp shows snapshots, about one a second.
+- No video stream in the webapp: it shows snapshots, about one a second. Video is recorded only during collision alerts, and only from Dahua cameras.
 - Man overboard aims at a fixed position; it does not find the person and does not allow for drift.
 - Speaker, siren and light are known to work on one Dahua model only.
 - A Dahua move in flight cannot be interrupted, so long slews are made in 30° steps and a stop can take about 2 s.

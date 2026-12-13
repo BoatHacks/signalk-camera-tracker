@@ -21,6 +21,7 @@ function reply(path: string, body: unknown): unknown {
     return [camera("mast", "Mast"), camera("stern", "Stern")];
   }
   if (path === "/targets") return [];
+  if (path.startsWith("/videos") && body === undefined) return [];
   if (path.startsWith("/pictures") && body === undefined) {
     return [{ id: "2026-12-08/120000-000-mast.jpg", reason: "button" }];
   }

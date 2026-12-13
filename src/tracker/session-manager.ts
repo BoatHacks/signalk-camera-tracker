@@ -1,5 +1,6 @@
 import { Pictures } from "../snapshots/pictures.js";
 import { PictureStore } from "../snapshots/store.js";
+import { VideoRecorder, type RecordingMeta } from "../video/recorder.js";
 import { Captions, type CaptionStore } from "../caption/captions.js";
 import { composeCaption } from "../caption/compose.js";
 import { AlertResponder, type UserTarget } from "../alerts/alert-responder.js";
@@ -52,6 +53,10 @@ export interface SessionStore {
 export interface SessionManagerDeps {
   /** Where saved pictures go; without it none are taken. */
   pictureDir?: string;
+  /** Where videos of collision alerts go; without it none are made. */
+  videoDir?: string;
+  /** Replaces the ffmpeg process of the recorder, for tests. */
+  videoSpawn?: ConstructorParameters<typeof VideoRecorder>[0]["spawn"];
   /** Free space where pictures go; read from the disk when absent. */
   freeBytes?: () => Promise<number>;
   /** Named in each picture as the software that wrote it. */
@@ -223,6 +228,7 @@ export class SessionManager {
 
   private readonly captions: Captions;
   readonly pictures: Pictures | undefined;
+  readonly video: VideoRecorder | undefined;
   private readonly viewStore: ViewStore;
   /** Pictures of the alert a camera is on: how many, and when the first was. */
   private readonly shots = new Map<
@@ -268,6 +274,15 @@ export class SessionManager {
         this.now,
       );
     }
+    if (deps.videoDir !== undefined) {
+      this.video = new VideoRecorder({
+        dir: deps.videoDir,
+        maxBytes: settings.videoMaxGigabytes * 1024 ** 3,
+        now: this.now,
+        ...(deps.videoSpawn && { spawn: deps.videoSpawn }),
+        ...(deps.onProblem && { onProblem: deps.onProblem }),
+      });
+    }
     this.captions = new Captions(
       [...this.entries].map(([id, { driver }]) => ({ id, driver })),
       deps.captionStore,
@@ -305,6 +320,7 @@ export class SessionManager {
       ...(entry?.fixedZoom !== undefined && { fixedZoom: entry.fixedZoom }),
       ...(entry?.recalibrating && { recalibrating: true }),
       ...(this.captions.visible(id) && { captioned: true }),
+      ...(this.video?.isRecording(id) && { recording: true }),
       ...(this.automatic.get(id) === "alert" && { collisionAlert: true }),
       ...(this.following(id) && { followClosest: true }),
       ...(this.lookingOut(id) && { lookout: true }),
@@ -1079,6 +1095,7 @@ export class SessionManager {
       this.panoramaStep(this.now());
       this.caption(this.now());
       this.photographAlerts(this.now());
+      this.recordAlerts();
     } finally {
       this.polling = false;
     }
@@ -1135,6 +1152,38 @@ export class SessionManager {
     }
   }
 
+  /** Video for as long as a camera responds to a collision alert. */
+  private recordAlerts(): void {
+    if (!this.video) return;
+    for (const [id, { config, driver }] of this.entries) {
+      if (!config.alertVideo) continue;
+      const key = this.alerts.target(id);
+      this.video.step(id, key !== undefined, driver.streamUrl?.(), () =>
+        this.recordingMeta(id, key),
+      );
+    }
+  }
+
+  private recordingMeta(id: string, key: string | undefined): RecordingMeta {
+    const { config } = this.entry(id);
+    const alert = readAlerts(
+      this.deps.data,
+      this.deps.settings.alertLevel,
+    ).find((a) => a.key === key);
+    const pose = this.pose.read(this.now());
+    const position = pose.ok ? pose.pose.position : undefined;
+    return {
+      camera: { id, name: config.name },
+      ...(alert && {
+        level: alert.level,
+        target: `${alert.target.kind === "fused" ? "targets" : "vessels"}.${alert.target.id}`,
+        ...(alert.cpa !== undefined && { cpa: alert.cpa }),
+        ...(alert.tcpa !== undefined && { tcpa: alert.tcpa }),
+      }),
+      ...(position && { position }),
+    };
+  }
+
   /** Bring the picture captions up to date; never waits for a camera. */
   private caption(now: number): void {
     const raised = readAlerts(this.deps.data, this.deps.settings.alertLevel);
@@ -1155,6 +1204,7 @@ export class SessionManager {
   async startWatching(): Promise<void> {
     this.captions.reset();
     await this.pictures?.prune().catch(() => undefined);
+    await this.video?.reset().catch(() => undefined);
     await this.alerts.reset();
     // Runs even with nothing switched on: the webapp can switch it on.
     if (this.deps.autoRun === false) return;
@@ -1596,6 +1646,7 @@ export class SessionManager {
   dispose(): void {
     clearInterval(this.alertTimer);
     this.alerts.dispose();
+    void this.video?.stopAll();
     for (const id of this.mobClaims.keys()) void this.lightOff(id);
     this.captions.dispose();
     this.automatic.clear();

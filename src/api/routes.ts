@@ -24,6 +24,8 @@ interface Response {
   json(value: unknown): void;
   set(name: string, value: string): Response;
   send(value: unknown): void;
+  /** Sends a file, answering requests for part of it. */
+  sendFile(path: string): void;
 }
 
 type Handler = (req: Request, res: Response) => unknown;
@@ -146,6 +148,31 @@ export function registerRoutes(
     "/pictures/:date/:name/delete",
     running(async (m, req, res) => {
       found(res, (await m.pictures?.remove(picture(req))) === true);
+    }),
+  );
+  read.get(
+    "/videos",
+    running(async (m, req, res) => {
+      const before = req.query?.before;
+      res.json(
+        (await m.video?.list(
+          typeof before === "string" ? before : undefined,
+        )) ?? [],
+      );
+    }),
+  );
+  read.get(
+    "/videos/:date/:name",
+    running(async (m, req, res) => {
+      const file = await m.video?.file(picture(req));
+      if (!file) return found(res, false);
+      res.sendFile(file);
+    }),
+  );
+  write.post(
+    "/videos/:date/:name/delete",
+    running(async (m, req, res) => {
+      found(res, (await m.video?.remove(picture(req))) === true);
     }),
   );
   read.get(

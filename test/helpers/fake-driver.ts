@@ -59,6 +59,11 @@ export class FakeDriver implements CameraDriver {
     this.memos.push(memo);
     return Promise.resolve(memo);
   }
+  /** Where the stream is, login included, as a Dahua driver says it. */
+  streamAddress: string | undefined = "rtsp://admin:hunter2@10.0.0.9:554/video";
+  streamUrl() {
+    return this.streamAddress;
+  }
   lightModel = false;
   hasLight() {
     return Promise.resolve(this.lightModel);

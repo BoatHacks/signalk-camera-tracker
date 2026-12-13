@@ -114,6 +114,8 @@ One `Tracker` per camera runs the state machine of SPEC §3: `idle → acquiring
 
 **Pictures** (`src/snapshots/`): `pictures` takes and tags one, `exif` writes the EXIF block, `details` builds its comment, `store` files them and enforces the limits. They live in `snapshots/` in the plugin's data directory.
 
+**Video** (`src/video/recorder.ts`): one `VideoRecorder` per plugin, stepped every second by the session manager for each camera with the switch on. `step` starts an `ffmpeg` child (RTSP over TCP, video copied, audio to AAC, segment muxer of 600 s, fragmented mp4) when the camera responds to an alert, stops it with `q` on stdin 15 s after the alert is gone (SIGKILL after 5 s), and starts it again 30 s after an early exit. Files and accounts are in `videos/` in the data directory; a queue serialises changes on disk, the quota deletes the oldest finished recording first, and `reset` closes the accounts a crash left open. The driver gives the stream address (`streamUrl`, Dahua only); the login in it is scrubbed from every message.
+
 **Loudhailer** (`src/audio/`): `talk.ts` plays G.711 A-law over the Dahua talk stream (RTSP over TCP with digest authentication, DHAV frames in `dhav.ts`, A-law in `alaw.ts`), a few frames ahead of real time; `phrases.ts` reads the shipped audio in `audio/`. The Dahua driver sets the speaker volume and calls it; the session manager keeps one phrase per camera playing.
 
 **Spoken warnings** (`src/audio/speech.ts`): `composeSpeech` turns an alert and the target's bearing and range into fragment ids, `renderSpeech` joins their audio. The alert responder asks the session manager to announce once for each alert and level, unless the siren sounded; the manager plays it through the same speaker path as the loudhailer.
@@ -240,6 +242,7 @@ signalk-camera-tracker/
 │   ├── alerts/               # collision alerts: source, responder, siren
 │   ├── caption/              # text written onto the camera's picture
 │   ├── snapshots/            # saved pictures: EXIF, details, store
+│   ├── video/                # recorder: ffmpeg per camera during an alert, quota
 │   ├── views/                # ahead/astern/port/starboard and saved views
 │   ├── geometry/             # pure: angles, earth, aim, calibration
 │   ├── camera/               # driver interface, dahua, onvif, digest auth,

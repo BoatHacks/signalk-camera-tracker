@@ -39,6 +39,7 @@ export const SCHEMA_DEFAULTS: PluginSettings = {
   sirenSeconds: 3,
   pictureMaxGigabytes: 2,
   pictureMaxDays: 90,
+  videoMaxGigabytes: 5,
 };
 
 const ALERT_LEVELS = ["alarm", "warn", "alert"] as const;
@@ -175,6 +176,11 @@ const RANGES: Record<NumericKey, { min: number; max: number; title: string }> =
       min: 1,
       max: 3650,
       title: "Delete pictures older than (days), except kept ones",
+    },
+    videoMaxGigabytes: {
+      min: 0.1,
+      max: 500,
+      title: "Most disk space for video (GB); the oldest are deleted first",
     },
   };
 
@@ -328,6 +334,7 @@ function parseCamera(
     siren: raw.siren === true,
     caption: raw.caption === true,
     pictureAlerts: raw.pictureAlerts === true,
+    alertVideo: raw.alertVideo === true,
   };
   const profile = str(raw.profile);
   if (profile) camera.profile = profile;
@@ -476,6 +483,13 @@ export function buildSchema() {
               title: "Save pictures of a collision alert",
               description:
                 "Needs tracking of collision alerts. One picture when the camera reaches the vessel and one 30 s later. Pictures hold your position and navigation data.",
+              default: false,
+            },
+            alertVideo: {
+              type: "boolean" as const,
+              title: "Record video of a collision alert",
+              description:
+                "Needs tracking of collision alerts and a camera whose stream the plugin can open (Dahua) and ffmpeg on this computer. Records from when the camera responds until 15 s after the alert ends, in files of ten minutes, with the camera's sound. The camera's caption is part of the video. Keeps at most the disk space set below.",
               default: false,
             },
             backend: {
