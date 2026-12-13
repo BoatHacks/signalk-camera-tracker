@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 /// <reference lib="dom" />
 import { readFileSync } from "node:fs";
+import { ensureLocalStorage } from "../helpers/storage.js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 // The same page as Freeboard's side panel: a narrow frame, sandboxed without
@@ -39,6 +40,7 @@ const fromHost = (msg: object) =>
   );
 
 beforeAll(async () => {
+  ensureLocalStorage();
   (
     window as unknown as { happyDOM: { setURL(url: string): void } }
   ).happyDOM.setURL("http://boat/signalk-camera-tracker/index.html?panel");

@@ -2,6 +2,7 @@
 /// <reference lib="dom" />
 import { captionShowsState } from "../../public/lib.js";
 import { readFileSync } from "node:fs";
+import { ensureLocalStorage } from "../helpers/storage.js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 // Runs the real page and script against a stubbed server.
@@ -118,6 +119,7 @@ const sent = (action: string) =>
   posts.filter((p) => p.path === `/cameras/mast/${action}`).map((p) => p.body);
 
 beforeAll(async () => {
+  ensureLocalStorage();
   const html = readFileSync("public/index.html", "utf8");
   document.body.innerHTML = /<body>([\s\S]*)<\/body>/
     .exec(html)![1]!
