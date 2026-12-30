@@ -45,6 +45,11 @@ body {
   margin: 0;
   background: var(--bg-base);
 }
+/* Signal K UI inverts apps in its dark and night colours, meant for white pages.
+   Inverting this dark page once more keeps it dark and its pictures true. */
+html.inverted {
+  filter: invert(1) hue-rotate(180deg);
+}
 body {
   --theme-color: var(--color-teal);
   --theme-color-rgb: var(--color-teal-rgb);

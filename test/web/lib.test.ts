@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  invertedByHost,
   backoffDelay,
   formatClock,
   formatDate,
@@ -225,5 +226,44 @@ describe("zoomTicks", () => {
     const long = zoomTicks(1, 30).filter((t) => t.label);
     expect(long.length).toBeLessThanOrEqual(8);
     expect(long.every((t) => t.at >= 0 && t.at <= 1)).toBe(true);
+  });
+});
+
+describe("invertedByHost", () => {
+  /** A page inside one frame per filter, the innermost first. */
+  const framed = (...filters: string[]): Window => {
+    let win: unknown = { frameElement: null };
+    for (const filter of [...filters].reverse()) {
+      const parent = win as object;
+      Object.assign(parent, { getComputedStyle: () => ({ filter }) });
+      win = { frameElement: {}, parent };
+    }
+    return win as Window;
+  };
+
+  it("is false on its own and in a frame that leaves the colours alone", () => {
+    expect(invertedByHost(framed())).toBe(false);
+    expect(invertedByHost(framed("none"))).toBe(false);
+  });
+
+  it("notices the dark and night colours of Signal K UI", () => {
+    expect(invertedByHost(framed("invert(1) hue-rotate(180deg)"))).toBe(true);
+    expect(
+      invertedByHost(framed("invert(1) grayscale(1) brightness(0.55)")),
+    ).toBe(true);
+  });
+
+  it("counts every frame around it", () => {
+    expect(invertedByHost(framed("none", "invert(1)"))).toBe(true);
+    expect(invertedByHost(framed("invert(1)", "invert(1)"))).toBe(false);
+  });
+
+  it("is false when the page around it cannot be read", () => {
+    const win = {
+      get frameElement(): never {
+        throw new Error("cross-origin");
+      },
+    };
+    expect(invertedByHost(win as unknown as Window)).toBe(false);
   });
 });
