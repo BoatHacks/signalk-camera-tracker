@@ -63,6 +63,18 @@ class FakeChild extends EventEmitter implements Child {
   }
 }
 
+/**
+ * Wait until the recorder is done on disk. It does one job at a time, so a
+ * listing comes back only after the jobs before it. A job can lead to one
+ * more: a recording starts with its account, then the quota, then ffmpeg.
+ */
+async function settle(r: VideoRecorder) {
+  for (let i = 0; i < 3; i++) {
+    await r.list();
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
 function recorder(over: { maxBytes?: number } = {}) {
   let now = NOW;
   const children: FakeChild[] = [];
@@ -80,9 +92,6 @@ function recorder(over: { maxBytes?: number } = {}) {
     },
     onProblem: (_id, m) => problems.push(m),
   });
-  const settle = async () => {
-    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
-  };
   const step = async (
     alerting: boolean,
     seconds = 1,
@@ -90,7 +99,7 @@ function recorder(over: { maxBytes?: number } = {}) {
   ) => {
     now += seconds * 1000;
     r.step("mast", alerting, url ?? undefined, () => META);
-    await settle();
+    await settle(r);
   };
   return { r, children, problems, step, now: () => now };
 }
@@ -289,7 +298,7 @@ describe("in the session manager", () => {
       now += seconds * 1000;
       made.renew(now);
       await made.manager.poll();
-      for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+      await settle(made.manager.video!);
     };
     return { ...made, children, after };
   }
@@ -363,7 +372,7 @@ describe("in the session manager", () => {
     await t.after(1);
     await t.after(1);
     t.manager.dispose();
-    await new Promise((r) => setImmediate(r));
+    await settle(t.manager.video!);
     expect(t.children[0]!.input).toEqual(["q\n"]);
   });
 });
