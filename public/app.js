@@ -13,6 +13,7 @@ import {
   loginStatus,
   formatRange,
   formatSpeed,
+  invertedByHost,
   jogVector,
   loadWaypoints,
   parseLatLon,
@@ -926,7 +927,10 @@ every(30000, async () => {
   const offset = await selfValue("environment/time/timezoneOffset");
   clockOffset = offset && offset.value;
 });
-every(1000, async () => chrome());
+every(1000, async () => {
+  chrome();
+  document.documentElement.classList.toggle("inverted", invertedByHost(window));
+});
 void attempt(loadCameras).then(() => {
   if (embedded && selected) {
     // Outside Freeboard nothing answers; the page works without it.

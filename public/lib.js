@@ -218,6 +218,24 @@ export async function applyMode(root) {
   root.dataset.mode = mode && mode.value === "night" ? "night" : "day";
 }
 
+/**
+ * True when the pages around this one turn its colours round, as Signal K UI
+ * does with every app in its dark and night colours.
+ */
+export function invertedByHost(win) {
+  let inverted = false;
+  try {
+    // Two inversions around it cancel out.
+    for (let w = win; w.frameElement; w = w.parent) {
+      const { filter } = w.parent.getComputedStyle(w.frameElement);
+      if (/invert\(1\)/.test(filter)) inverted = !inverted;
+    }
+  } catch {
+    // A page from elsewhere around it: its style cannot be read.
+  }
+  return inverted;
+}
+
 // Request helper: JSON in and out, with the server's message on failure.
 export async function api(path, body) {
   const init = { credentials: "same-origin" };
