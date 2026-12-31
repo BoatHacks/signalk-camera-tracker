@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - In the dark and night colours of Signal K UI the web app stays dark and its pictures are no longer negatives
 - Video of collision alerts: from when a camera responds until 15 s after it lets go, the main stream is copied into files of ten minutes with sound, kept to a disk limit (5 GB by default, oldest first); a Videos list in the Pictures tab (off by default; needs ffmpeg and a Dahua camera)
